@@ -1,0 +1,65 @@
+# SafarGo
+
+- Version: 0.1.0
+- Maturity level: 1 (prototype)
+- Last updated: 2026-12-28
+- Platform: web, for desktop, tablet and mobile
+- Stack: React, TypeScript, Vite, React Router, plain CSS, Vitest
+
+## Purpose
+
+Let people browse and compare offers on cars to buy or rent, and put them in
+touch with the seller. SafarGo is not a ride-hailing service and takes no payments.
+
+## Roles
+
+| Role | Can do |
+| --- | --- |
+| Guest | Browse, search, and view vehicles, brands and sellers |
+| Customer | Also contact sellers about a vehicle, save favorites, see history |
+| Brand | Submit its own vehicles and brand details for approval |
+| Dealership | Submit its own sale listings and details for approval |
+| Rental agency | Submit its own rental listings and details for approval |
+| Admin | Approve submissions; manage users, brands and cars; see enquiries and the action log |
+
+The interface only shows or hides things. A backend must enforce every rule.
+
+## Architecture
+
+`frontend/src`:
+
+- `api/types.ts`: the data types and the `Api` interface, which is everything the interface needs from a backend
+- `api/index.ts`: the one place that chooses the `Api` implementation
+- `api/mock/`: sample data and an in-browser implementation of `Api`
+- `components/`, `pages/`: interface
+- `state/session.tsx`: signed-in user, sign-in popup, favorites, unread count
+- `lib/`: dates, formatting, WhatsApp links, image reading, request state
+
+To connect a backend, implement `Api` against it and swap it in `api/index.ts`.
+
+## Decisions
+
+| Date | Decision | Reason |
+| --- | --- | --- |
+| 2026-12-28 | No payment feature. Buy/Rent ends in "Chat on WhatsApp" | Requested by the project owner |
+| 2026-12-28 | The cart, transaction statuses and "Failed Rent" become "My enquiries". A rental whose start date has gone by stays visible, marked "Dates have passed" | SafarGo cannot know what was agreed in a private chat |
+| 2026-12-28 | Sign-in is still required before contacting a seller about a vehicle | Frontend specification, sections 8.4 and 17 |
+| 2026-12-28 | Subtitles use a dark yellow (`#946200`); orange buttons have black text | Bright yellow, or white on orange, is too faint to read |
+| 2026-12-28 | Filters are a dropdown on the homepage and a side panel on wide results pages | Combines the specification with the reference design |
+
+## Open questions
+
+- Ascending sort: by which field? Not shown until decided.
+- Favorites sort: what does it mean? Not shown until decided.
+- Reviews: who may review, now that no completed transaction is recorded? The form appears only when the API says `canReview`. Scale and moderation are also open; the sample uses 5.
+- Rental return date: currently start date plus number of days (`returnDate` in `lib/dates.ts`).
+- Recommendations: exact logic. The sample lists matches for the customer's recent searches.
+- Notifications: delivery beyond the in-app list.
+- Side-by-side comparison: the overview mentions comparing vehicles, but no page is specified. Offers for one vehicle can be compared on its page.
+- Currency, country and languages.
+
+## Known limitations
+
+- No backend: data is sample data and sign-in is simulated.
+- Vehicle pictures are illustrations until real photos are supplied.
+- `Logo/SafarGo_stacked.png` is cut off on the right, so it is not used.
