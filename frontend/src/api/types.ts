@@ -169,6 +169,25 @@ export interface Review {
   createdAt: string
 }
 
+export interface VehicleReviewInput {
+  rating: number
+  text: string
+  /** The reviewer's own statement. SafarGo cannot confirm it. */
+  boughtOrRented: boolean
+}
+
+export interface VehicleReview extends Review, VehicleReviewInput {
+  authorId: string
+  avatarUrl?: string
+}
+
+export interface VehicleReviews {
+  /** Newest first. */
+  reviews: VehicleReview[]
+  average?: number
+  ratingMax: number
+}
+
 export interface SellerDetail extends Seller {
   offers: OfferWithVehicle[]
   reviews: Review[]
@@ -269,6 +288,9 @@ export interface Api {
   /** Dealerships and rental agencies, nearest first. */
   searchSellers(query: string, location?: string): Promise<Seller[]>
   vehicle(id: string): Promise<VehicleDetail>
+  vehicleReviews(vehicleId: string): Promise<VehicleReviews>
+  /** Adds the customer's review of a vehicle, or replaces the one they have. */
+  saveVehicleReview(vehicleId: string, input: VehicleReviewInput): Promise<void>
   brand(id: string, sort: BrandSort): Promise<{ brand: Brand; vehicles: VehicleSummary[] }>
   seller(id: string): Promise<SellerDetail>
   addReview(sellerId: string, rating: number, text: string): Promise<void>

@@ -7,11 +7,12 @@ import {
   siBmw, siFord, siHonda, siHyundai, siNissan, siSuzuki, siToyota, siVolkswagen, type SimpleIcon,
 } from 'simple-icons'
 import type {
-  BodyType, Brand, LogEntry, Notification, Offer, Review, Seller, Submission, User, Vehicle,
+  BodyType, Brand, LogEntry, Notification, Offer, Review, Seller, Submission, User, Vehicle, VehicleReview,
 } from '../types'
 import { carArt } from './carArt'
 
 export interface StoredReview extends Review { sellerId: string }
+export interface StoredVehicleReview extends VehicleReview { vehicleId: string }
 export interface StoredEnquiry {
   id: string; customerId: string; offerId: string; createdAt: string; startDate?: string; days?: number
 }
@@ -30,6 +31,7 @@ export interface Db {
   vehicles: Vehicle[]
   offers: Offer[]
   reviews: StoredReview[]
+  vehicleReviews: StoredVehicleReview[]
   /** `userId:sellerId` pairs allowed to leave a review. */
   reviewRights: string[]
   customers: Record<string, Customer>
@@ -144,6 +146,23 @@ const review = (id: string, sellerId: string, author: string, rating: number, ag
   id, sellerId, author, rating, text, createdAt: daysAgo(ago),
 })
 
+type VehicleReviewRow = [vehicleId: string, reviewer: string, rating: number, ago: number, boughtOrRented: boolean, text: string]
+const vehicleReviewRows: VehicleReviewRow[] = [
+  ['corolla', 'K', 5, 3, true, 'Easy to drive and cheap to run. I have had it for a few months and it has only needed an oil change.'],
+  ['corolla', 'L', 4, 11, true, 'Rented it for a week. Comfortable in town, a little noisy at high speed.'],
+  ['corolla', 'M', 3, 20, false, 'I sat in one at the showroom. The cabin is tidy, but the back seat felt tighter than I expected.'],
+  ['corolla', 'N', 5, 38, true, 'Second Corolla in our family. Parts are easy to find and every mechanic knows the car.'],
+  ['corolla', 'O', 4, 52, false, 'A friend drives one every day and likes it. Considering it for my next car.'],
+  ['land-cruiser', 'P', 5, 8, true, 'Took it off-road for four days with luggage and five people, and it never struggled. It does use a lot of fuel, so plan for that.'],
+  ['land-cruiser', 'Q', 4, 27, false, 'Impressive car, but the price puts it out of my reach.'],
+  ['jimny', 'R', 5, 6, true, 'Great fun on rough tracks. Very little luggage space.'],
+  ['tucson', 'S', 4, 14, true, 'Smooth ride and a clear screen. The hidden lights look good at night.'],
+  ['swift', 'T', 4, 19, true, 'Small, light and easy to park. Exactly what I needed for the city.'],
+]
+const vehicleReviews: StoredVehicleReview[] = vehicleReviewRows.map(([vehicleId, letter, rating, ago, boughtOrRented, text], i) => ({
+  id: `vr${i + 1}`, vehicleId, authorId: `sample-${letter}`, author: `Reviewer ${letter}`, rating, text, boughtOrRented, createdAt: daysAgo(ago),
+}))
+
 /** Other customers' saved cars, so that sorting by favorites has something to sort. */
 const otherCustomers: Record<string, Customer> = Object.fromEntries(
   [['hilux', 'jimny', 'corolla'], ['hilux', 'patrol', 'corolla'], ['hilux', 'mustang', 'land-cruiser'], ['z', 'patrol', '3-series']]
@@ -156,7 +175,7 @@ export function seed(): Db {
   const tucsonSale = offers.find((o) => o.vehicleId === 'tucson' && o.mode === 'buy')!
   const jimny = vehicles.find((v) => v.id === 'jimny')!
   return structuredClone({
-    version: 2,
+    version: 3,
     sessionUserId: null,
     featuredBrandId: 'toyota',
     users, brands, sellers, vehicles, offers,
@@ -172,6 +191,7 @@ export function seed(): Db {
       review('r9', 'coastline-rentals', 'Reviewer I', 4, 33, 'Pickup took a little longer than planned, otherwise fine.'),
       review('r10', 'airport-car-hire', 'Reviewer J', 4, 21, 'Handy location right by the terminal.'),
     ],
+    vehicleReviews,
     reviewRights: ['u-customer:coastline-rentals'],
     customers: {
       'u-customer': {

@@ -133,6 +133,25 @@ describe('admin', () => {
   })
 })
 
+describe('car reviews', () => {
+  it('are open to customers either way, once per car, and follow the profile', async () => {
+    const api = await as('customer')
+    await api.saveVehicleReview('golf', { rating: 2, text: ' First ', boughtOrRented: false })
+    await api.saveVehicleReview('golf', { rating: 4, text: 'Changed', boughtOrRented: true })
+    await api.updateProfile({ name: 'New Name', phone: '', address: '', avatarUrl: 'data:x' })
+    const { reviews, average } = await api.vehicleReviews('golf')
+    expect(reviews).toHaveLength(1)
+    expect(reviews[0]).toMatchObject({ author: 'New Name', avatarUrl: 'data:x', text: 'Changed', boughtOrRented: true })
+    expect(average).toBe(4)
+  })
+  it('are refused for guests, businesses and empty text', async () => {
+    const input = { rating: 5, text: 'x', boughtOrRented: true }
+    await expect(createMockApi(memoryStorage()).saveVehicleReview('golf', input)).rejects.toMatchObject({ code: 'unauthenticated' })
+    await expect((await as('dealer')).saveVehicleReview('golf', input)).rejects.toMatchObject({ code: 'forbidden' })
+    await expect((await as('customer')).saveVehicleReview('golf', { ...input, text: ' ' })).rejects.toMatchObject({ code: 'invalid' })
+  })
+})
+
 describe('reviews', () => {
   it('need eligibility, and it is used up once', async () => {
     const api = await as('customer')

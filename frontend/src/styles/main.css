@@ -295,6 +295,16 @@ dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .seller-contact { display: grid; gap: 10px; }
 .review-list li { padding: 14px 0; border-bottom: 1px solid var(--line); }
 .review-list span { color: var(--ink-soft); font-size: 0.9375rem; }
+.review-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; }
+.review-card { display: grid; grid-template-rows: auto auto 1fr; justify-items: start; gap: 12px; padding: 18px; border-radius: var(--radius); background: var(--grey-light); }
+.review-card header { display: flex; align-items: center; gap: 12px; width: 100%; }
+.review-card header > div { flex: 1; min-width: 0; }
+.review-card .avatar { width: 44px; height: 44px; }
+.review-card time { color: var(--ink-soft); font-size: 0.875rem; }
+.review-card p { overflow-wrap: anywhere; }
+.review-grid .review-card p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.review-all { display: grid; gap: 12px; }
+.status-neutral { background: var(--grey); }
 .notification-list li { padding: 18px 0; border-bottom: 1px solid var(--line); }
 .notification-list h2 { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 1.1rem; color: var(--black); }
 .notification-list time { color: var(--ink-soft); font-size: 0.875rem; }

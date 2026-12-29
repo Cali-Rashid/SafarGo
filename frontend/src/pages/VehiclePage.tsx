@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { api, type OfferWithSeller, type VehicleDetail } from '../api'
 import { DealDialog } from '../components/DealDialog'
 import { FavoriteButton } from '../components/FavoriteButton'
+import { VehicleReviewSection } from '../components/reviews'
 import { MapLink, place, Rating } from '../components/sellers'
 import { Async, Message, Picture, useTitle } from '../components/ui'
 import { Carousel } from '../components/vehicles'
@@ -100,6 +101,7 @@ function Detail({ vehicle: v }: { vehicle: VehicleDetail }) {
       <OfferList title="Dealerships near you" offers={v.offers.filter((o) => o.mode === 'buy')} onChat={mayEnquire ? open : undefined} />
       <OfferList title="Rental agencies near you" offers={v.offers.filter((o) => o.mode === 'rent')} onChat={mayEnquire ? open : undefined} />
       {v.background && <section className="prose"><h2>About the {v.model}</h2><p>{v.background}</p></section>}
+      <VehicleReviewSection vehicleId={v.id} name={vehicleName(v)} />
       <Carousel title="Similar models" subtitle={`More from ${v.brand.name}`} vehicles={v.similarModels} />
       <Carousel title="You might also like" subtitle="From other brands" vehicles={v.otherBrands} />
       {deal && <DealDialog vehicle={v} initial={deal.offer} onClose={() => setDeal(null)} />}

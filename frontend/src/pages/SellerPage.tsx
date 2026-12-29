@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, type SellerDetail } from '../api'
 import { FavoriteButton } from '../components/FavoriteButton'
+import { RatingField } from '../components/reviews'
 import { MapLink, place, Rating } from '../components/sellers'
 import { Async, Field, Form, Message, Picture, useTitle } from '../components/ui'
 import { formatDate } from '../lib/dates'
@@ -17,12 +18,7 @@ function ReviewForm({ seller, onAdded }: { seller: SellerDetail; onAdded: () => 
   return (
     <Form submitLabel="Post review" onSubmit={async () => { await api.addReview(seller.id, Number(rating), text.trim()); onAdded() }}>
       <h3>Review {seller.name}</h3>
-      <Field label="Rating">
-        <select required value={rating} onChange={(e) => setRating(e.target.value)}>
-          <option value="">Choose a rating</option>
-          {Array.from({ length: seller.ratingMax }, (_, i) => seller.ratingMax - i).map((n) => <option key={n} value={n}>{n} out of {seller.ratingMax}</option>)}
-        </select>
-      </Field>
+      <RatingField max={seller.ratingMax} value={rating} onChange={setRating} />
       <Field label="Your review"><textarea required rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} /></Field>
     </Form>
   )

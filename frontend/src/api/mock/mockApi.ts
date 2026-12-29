@@ -8,7 +8,8 @@ import {
 import { seed, type Customer, type Db, type StoredEnquiry } from './data'
 
 const STORAGE_KEY = 'safargo-sample'
-const DB_VERSION = 2
+const DB_VERSION = 3
+const RATING_MAX = 5
 
 function load(storage?: Storage): Db {
   try {
@@ -205,6 +206,7 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
     const gone = new Set(db.offers.filter((o) => o.vehicleId === vehicleId).map((o) => o.id))
     db.enquiries = db.enquiries.filter((e) => !gone.has(e.offerId))
     db.offers = db.offers.filter((o) => !gone.has(o.id))
+    db.vehicleReviews = db.vehicleReviews.filter((r) => r.vehicleId !== vehicleId)
     db.vehicles = db.vehicles.filter((v) => v.id !== vehicleId)
   }
 
@@ -282,6 +284,27 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
         otherBrands: others.filter((o) => o.brandId !== v.brandId).sort(sameBody).slice(0, 8).map(summarise),
       }
     },
+    async vehicleReviews(vehicleId) {
+      find(db.vehicles, vehicleId, 'vehicle')
+      const reviews = db.vehicleReviews.filter((r) => r.vehicleId === vehicleId).sort(newest).map((r) => {
+        // Follow later changes to the reviewer's name and picture.
+        const author = db.users.find((u) => u.id === r.authorId)
+        return author ? { ...r, author: author.name, avatarUrl: author.avatarUrl } : r
+      })
+      const total = reviews.reduce((n, r) => n + r.rating, 0)
+      return { reviews, ratingMax: RATING_MAX, average: reviews.length ? Math.round((total / reviews.length) * 10) / 10 : undefined }
+    },
+    async saveVehicleReview(vehicleId, { rating, text, boughtOrRented }) {
+      const user = requireRole('customer')
+      find(db.vehicles, vehicleId, 'vehicle')
+      if (!Number.isInteger(rating) || rating < 1 || rating > RATING_MAX) throw new ApiError('invalid', 'Choose a rating.')
+      if (!text.trim()) throw new ApiError('invalid', 'Write a few words about the car.')
+      db.vehicleReviews = db.vehicleReviews.filter((r) => r.vehicleId !== vehicleId || r.authorId !== user.id)
+      db.vehicleReviews.push({
+        id: id('vr'), vehicleId, authorId: user.id, author: user.name, avatarUrl: user.avatarUrl,
+        rating, text: text.trim(), boughtOrRented, createdAt: new Date().toISOString(),
+      })
+    },
     async brand(brandId, sort) {
       const brand = find(db.brands, brandId, 'brand')
       track((c) => { c.viewedBrands = remember(c.viewedBrands, brand.id) })
@@ -297,7 +320,7 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
         offers: db.offers.filter((o) => o.sellerId === s.id && o.available && o.quantity > 0).map(withVehicle),
         reviews: db.reviews.filter((r) => r.sellerId === s.id).sort(newest),
         canReview: !!user && db.reviewRights.includes(`${user.id}:${s.id}`),
-        ratingMax: 5,
+        ratingMax: RATING_MAX,
       }
     },
     async addReview(sellerId, rating, text) {

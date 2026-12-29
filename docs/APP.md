@@ -38,9 +38,9 @@ The interface only shows or hides things. A backend must enforce every rule.
 | WhatsApp enquiries and "My enquiries" | Done on sample data |
 | Profile, history, favorites, recommendations | Done on sample data |
 | Business and admin dashboards | Done on sample data |
-| Reviews and in-app notifications | Display done; rules open, see below |
+| Car reviews | Done on sample data |
+| Business reviews and in-app notifications | Display done; rules open, see below |
 | Payments | Removed at the owner's request |
-| Side-by-side comparison | Not built; not specified |
 
 ## Data model
 
@@ -49,6 +49,7 @@ Defined in `frontend/src/api/types.ts`.
 - **Brand** has many **Vehicles** (a model with its specifications and photos).
 - **Seller** is a dealership or a rental agency. An **Offer** is one seller's price, condition, mileage and quantity for one vehicle, to buy or to rent.
 - **Enquiry** records that a customer opened a WhatsApp chat about an offer.
+- **VehicleReview** is one customer's rating and text for a vehicle, with their own statement on whether they bought or rented it. One per customer and vehicle; it can be edited.
 - **Submission** is a business's proposed change, awaiting an admin.
 - **User** has one role; business users are linked to one brand or seller.
 
@@ -90,17 +91,19 @@ The backend is built separately. The interface calls only the `Api` interface in
 | 2026-12-29 | The Dealerships search category also lists rental agencies, labelled as such | The specification asks for both to be findable but names three categories |
 | 2026-12-29 | Ascending means price, low to high. It is on brand pages and in the search filters | Owner placed it with filtering; price is the assumed field |
 | 2026-12-29 | Customers can save cars, brands, dealerships and rental agencies. The favorites sort puts the cars saved by most customers first | Owner's definition of favorites |
+| 2026-12-29 | Any customer can review a car and must state whether they bought or rented it. The statement is shown as a label and is not verified | Requested by the project owner; SafarGo does not see the deals |
+| 2026-12-29 | No side-by-side comparison page | Requested by the project owner |
 | 2026-12-29 | Car illustrations stay for now | Owner does not need real photos yet |
 | 2026-12-29 | The backend is built by someone else; this work covers the frontend only | Requested by the project owner |
 | 2026-12-28 | Filters are a dropdown on the homepage and a side panel on wide results pages | Combines the specification with the reference design |
 
 ## Open questions
 
-- Reviews: who may review, now that no completed transaction is recorded? The form appears only when the API says `canReview`. Scale and moderation are also open; the sample uses 5.
+- Dealership and agency reviews: who may write them, now that no completed transaction is recorded? That form appears only when the API says `canReview`.
+- Review moderation, and the rating scale: 1 to 5 is assumed.
 - Rental return date: currently start date plus number of days (`returnDate` in `lib/dates.ts`).
 - Recommendations: exact logic. The sample lists matches for the customer's recent searches.
 - Notifications: delivery beyond the in-app list.
-- Side-by-side comparison: the overview mentions comparing vehicles, but no page is specified. Offers for one vehicle can be compared on its page.
 - Currency, country and languages.
 
 ## Known limitations

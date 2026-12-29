@@ -13,6 +13,7 @@
 - Customer profile: history, enquiries, recommendations, favorites, settings
 - Brand, dealership and rental agency dashboard with approval status
 - Admin dashboard: approvals, users, brands and cars, database, enquiries, log
+- Car reviews with a bought-or-rented label and a window showing them all
 - Sorting by price and by most saved; saving companies as well as cars
 - Rental agencies in search; readable headings and labels; recovery from slow, failed and expired requests
 - Reviews, notifications, and loading, empty and error states
@@ -24,7 +25,7 @@
 
 ## Verification results
 
-- Passed: type check, production build, 19 automated tests
+- Passed: type check, production build, 21 automated tests
 - Passed: browser run in Chromium of the buy/rent, approval and admin flows
 - Passed: no sideways scrolling at 375 px wide on 13 pages
 - Passed: automated accessibility scan (axe) on 13 pages
