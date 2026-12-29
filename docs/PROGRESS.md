@@ -2,7 +2,7 @@
 
 - Current version: 0.1.0
 - Maturity level: 1 (prototype)
-- Last updated: 2026-12-28
+- Last updated: 2026-12-29
 - Last completed milestone: frontend on sample data, awaiting owner review
 
 ## Completed
@@ -13,11 +13,11 @@
 - Customer profile: history, enquiries, recommendations, favorites, settings
 - Brand, dealership and rental agency dashboard with approval status
 - Admin dashboard: approvals, users, brands and cars, database, enquiries, log
+- Rental agencies in search; readable headings and labels; recovery from slow, failed and expired requests
 - Reviews, notifications, and loading, empty and error states
 
 ## Remaining
 
-- Backend, and an `Api` implementation that calls it
 - Real photos and seller details
 - The open questions in [APP.md](APP.md)
 
@@ -26,11 +26,17 @@
 - Passed: type check, production build, 16 automated tests
 - Passed: browser run in Chromium of the buy/rent, approval and admin flows
 - Passed: no sideways scrolling at 375 px wide on 13 pages
+- Passed: automated accessibility scan (axe) on 11 pages
+- Passed: slow connection, failed request, retry and expired sign-in, with simulated faults
 - Not run: Safari, Firefox, physical phones, screen readers
 - Not run: opening a real WhatsApp chat (sample numbers are fictional)
+
+## Blockers
+
+None for the frontend.
 
 ## Next steps
 
 1. Owner reviews the frontend and answers the open questions.
 2. Merge to `main` once approved.
-3. Design the backend around the `Api` interface.
+3. The backend developer starts from "For the backend developer" in [APP.md](APP.md).

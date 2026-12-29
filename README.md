@@ -4,8 +4,8 @@ A car marketplace that connects customers with brands, dealerships and rental
 agencies. Customers find a vehicle on SafarGo, then agree price, payment and
 handover with the seller on WhatsApp.
 
-This repository currently holds the frontend only. It runs on sample data in
-the browser; there is no backend yet.
+This repository holds the frontend. It runs on sample data in the browser; the
+backend is built separately (see "For the backend developer" in docs/APP.md).
 
 ## Run it
 

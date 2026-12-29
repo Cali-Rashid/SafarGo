@@ -2,7 +2,7 @@
 
 - Version: 0.1.0
 - Maturity level: 1 (prototype)
-- Last updated: 2026-12-28
+- Last updated: 2026-12-29
 - Platform: web, for desktop, tablet and mobile
 - Stack: React, TypeScript, Vite, React Router, plain CSS, Vitest
 
@@ -24,6 +24,34 @@ touch with the seller. SafarGo is not a ride-hailing service and takes no paymen
 
 The interface only shows or hides things. A backend must enforce every rule.
 
+## Main workflows
+
+1. **Buy or rent:** find a vehicle, choose Buy or Rent, sign in if needed, choose a seller (and dates for a rental), then continue on WhatsApp with a prepared message.
+2. **List a vehicle:** a business submits a new or changed record, an admin approves or rejects it, and only approved changes go public.
+3. **Run the platform:** an admin manages users, brands, cars and the featured brand. Each action is logged.
+
+## Features
+
+| Feature | Status |
+| --- | --- |
+| Homepage, search, filters, vehicle, brand and seller pages | Done on sample data |
+| WhatsApp enquiries and "My enquiries" | Done on sample data |
+| Profile, history, favorites, recommendations | Done on sample data |
+| Business and admin dashboards | Done on sample data |
+| Reviews and in-app notifications | Display done; rules open, see below |
+| Payments | Removed at the owner's request |
+| Side-by-side comparison | Not built; not specified |
+
+## Data model
+
+Defined in `frontend/src/api/types.ts`.
+
+- **Brand** has many **Vehicles** (a model with its specifications and photos).
+- **Seller** is a dealership or a rental agency. An **Offer** is one seller's price, condition, mileage and quantity for one vehicle, to buy or to rent.
+- **Enquiry** records that a customer opened a WhatsApp chat about an offer.
+- **Submission** is a business's proposed change, awaiting an admin.
+- **User** has one role; business users are linked to one brand or seller.
+
 ## Architecture
 
 `frontend/src`:
@@ -35,7 +63,19 @@ The interface only shows or hides things. A backend must enforce every rule.
 - `state/session.tsx`: signed-in user, sign-in popup, favorites, unread count
 - `lib/`: dates, formatting, WhatsApp links, image reading, request state
 
-To connect a backend, implement `Api` against it and swap it in `api/index.ts`.
+## For the backend developer
+
+The backend is built separately. The interface calls only the `Api` interface in
+`api/types.ts`. Write an implementation that calls the server, use it in
+`api/index.ts` in place of `createMockApi()`, and set `usingSampleData` to
+`false` there, which also removes the sample banner and accounts.
+
+- `api/mock/mockApi.ts` shows the expected behaviour of every call, and its tests describe the rules.
+- Failures must be thrown as `ApiError`. The code decides what the user sees: `unauthenticated` asks them to sign in again and keeps what they typed; `network` offers a retry.
+- The server must enforce roles, ownership, approval and who can review. The interface does not provide security.
+- Prices, quantities, popularity, search order, distances, `datesPassed` and `canReview` come from the server.
+- Images are plain URLs when read. When submitted they are currently data URLs, at most 1000 px on the longest side; agree an upload method.
+- Lists are returned whole. Agree on paging before there are many vehicles.
 
 ## Decisions
 
@@ -45,6 +85,9 @@ To connect a backend, implement `Api` against it and swap it in `api/index.ts`.
 | 2026-12-28 | The cart, transaction statuses and "Failed Rent" become "My enquiries". A rental whose start date has gone by stays visible, marked "Dates have passed" | SafarGo cannot know what was agreed in a private chat |
 | 2026-12-28 | Sign-in is still required before contacting a seller about a vehicle | Frontend specification, sections 8.4 and 17 |
 | 2026-12-28 | Subtitles use a dark yellow (`#946200`); orange buttons have black text | Bright yellow, or white on orange, is too faint to read |
+| 2026-12-29 | Headings use `#F06000`; the logo and buttons keep `#FF6600` | `#FF6600` on white is just under the contrast minimum for large text |
+| 2026-12-29 | The Dealerships search category also lists rental agencies, labelled as such | The specification asks for both to be findable but names three categories |
+| 2026-12-29 | The backend is built by someone else; this work covers the frontend only | Requested by the project owner |
 | 2026-12-28 | Filters are a dropdown on the homepage and a side panel on wide results pages | Combines the specification with the reference design |
 
 ## Open questions
@@ -63,3 +106,9 @@ To connect a backend, implement `Api` against it and swap it in `api/index.ts`.
 - No backend: data is sample data and sign-in is simulated.
 - Vehicle pictures are illustrations until real photos are supplied.
 - `Logo/SafarGo_stacked.png` is cut off on the right, so it is not used.
+
+## Backlog
+
+- Owner decisions on the open questions above
+- Real vehicle photos, seller details and a complete stacked logo
+- Checks in Safari and Firefox, on real phones and with a screen reader
