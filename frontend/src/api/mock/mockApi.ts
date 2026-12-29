@@ -1,14 +1,14 @@
 import { returnDate, today } from '../../lib/dates'
 import { bodyLabel, conditionLabel, formatKm, formatPrice } from '../../lib/format'
 import {
-  ApiError, type Api, type Brand, type BusinessRole, type Condition, type Enquiry, type Filters, type Offer,
+  ApiError, type Api, type Brand, type BusinessRole, type Condition, type Enquiry, type FavoriteKind, type Filters, type Offer,
   type OfferWithSeller, type OfferWithVehicle, type Role, type Submission, type SubmissionChange, type User,
   type Vehicle, type VehicleSummary,
 } from '../types'
 import { seed, type Customer, type Db, type StoredEnquiry } from './data'
 
 const STORAGE_KEY = 'safargo-sample'
-const DB_VERSION = 1
+const DB_VERSION = 2
 
 function load(storage?: Storage): Db {
   try {
@@ -84,6 +84,15 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
     ids.map((x) => db.vehicles.find((v) => v.id === x)).filter((v) => v != null).map(summarise)
   const latest = () => [...db.vehicles].sort((a, b) => b.addedAt.localeCompare(a.addedAt))
   const popular = () => [...db.vehicles].sort((a, b) => b.views - a.views)
+
+  /** Lowest price first. Vehicles without that kind of price go last. */
+  const cheapest = (list: VehicleSummary[], price: 'buyFrom' | 'rentFrom' = 'buyFrom') =>
+    [...list].sort((a, b) => (a[price] ?? Number.MAX_VALUE) - (b[price] ?? Number.MAX_VALUE))
+  const mostSaved = () => {
+    const saves = Object.values(db.customers).flatMap((c) => c.favorites)
+    const count = (v: Vehicle) => saves.filter((key) => key === `vehicle:${v.id}`).length
+    return latest().sort((a, b) => count(b) - count(a))
+  }
 
   const withSeller = (o: Offer): OfferWithSeller => ({ ...o, seller: find(db.sellers, o.sellerId, 'seller') })
   const withVehicle = (o: Offer): OfferWithVehicle => ({ ...o, vehicle: summarise(find(db.vehicles, o.vehicleId, 'vehicle')) })
@@ -247,7 +256,8 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
       if (query.trim()) track((c) => { c.searches = remember(c.searches, query.trim(), 6) })
       const found = matchVehicles(query).filter((v) => matchesFilters(v, filters))
       if (filters.location) found.sort((a, b) => nearest(a) - nearest(b))
-      return found.map(summarise)
+      const results = found.map(summarise)
+      return filters.sort === 'price' ? cheapest(results, filters.availability === 'rent' ? 'rentFrom' : 'buyFrom') : results
     },
     async searchBrands(query) {
       const q = query.trim().toLowerCase()
@@ -275,7 +285,9 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
     async brand(brandId, sort) {
       const brand = find(db.brands, brandId, 'brand')
       track((c) => { c.viewedBrands = remember(c.viewedBrands, brand.id) })
-      return { brand, vehicles: (sort === 'popularity' ? popular() : latest()).filter((v) => v.brandId === brand.id).map(summarise) }
+      const ordered = sort === 'popularity' ? popular() : sort === 'favorites' ? mostSaved() : latest()
+      const vehicles = ordered.filter((v) => v.brandId === brand.id).map(summarise)
+      return { brand, vehicles: sort === 'price' ? cheapest(vehicles) : vehicles }
     },
     async seller(sellerId) {
       const s = find(db.sellers, sellerId, 'seller')
@@ -300,10 +312,17 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
       s.rating = Math.round((all.reduce((n, r) => n + r.rating, 0) / all.length) * 10) / 10
     },
 
-    async favorites() { return summaries(customerOf(requireRole('customer')).favorites) },
-    async setFavorite(vehicleId, saved) {
+    async favorites() {
+      const saved = customerOf(requireRole('customer')).favorites
+      const ids = (kind: FavoriteKind) => saved.filter((key) => key.startsWith(`${kind}:`)).map((key) => key.slice(kind.length + 1))
+      const pick = <T extends { id: string }>(list: T[], kind: FavoriteKind) => ids(kind).map((x) => list.find((i) => i.id === x)).filter((x) => x != null)
+      return { vehicles: summaries(ids('vehicle')), brands: pick(db.brands, 'brand'), sellers: pick(db.sellers, 'seller') }
+    },
+    async setFavorite(kind, itemId, saved) {
       const c = customerOf(requireRole('customer'))
-      c.favorites = saved ? remember(c.favorites, vehicleId, Infinity) : c.favorites.filter((x) => x !== vehicleId)
+      const key = `${kind}:${itemId}`
+      if (saved) find<{ id: string }>(kind === 'vehicle' ? db.vehicles : kind === 'brand' ? db.brands : db.sellers, itemId, kind)
+      c.favorites = saved ? remember(c.favorites, key, Infinity) : c.favorites.filter((x) => x !== key)
     },
     async history() {
       const c = customerOf(requireRole('customer'))

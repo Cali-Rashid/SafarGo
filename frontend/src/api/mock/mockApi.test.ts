@@ -22,7 +22,7 @@ describe('guests', () => {
     const api = createMockApi(memoryStorage())
     expect((await api.home()).newest.length).toBeGreaterThan(0)
     await expect(api.createEnquiry({ offerId: 'offer-1' })).rejects.toMatchObject({ code: 'unauthenticated' })
-    await expect(api.setFavorite('swift', true)).rejects.toMatchObject({ code: 'unauthenticated' })
+    await expect(api.setFavorite('vehicle', 'swift', true)).rejects.toMatchObject({ code: 'unauthenticated' })
   })
 })
 
@@ -31,6 +31,33 @@ describe('homepage and brand sorting', () => {
     const { newest, popular } = await createMockApi(memoryStorage()).home()
     expect(newest.map((v) => v.addedAt)).toEqual(newest.map((v) => v.addedAt).sort().reverse())
     expect(popular.map((v) => v.views)).toEqual(popular.map((v) => v.views).sort((a, b) => b - a))
+  })
+})
+
+describe('ascending and favorites sorting', () => {
+  it('sorts a brand by lowest price, then search results by price or daily rate', async () => {
+    const api = createMockApi(memoryStorage())
+    const ascending = (n: (number | undefined)[]) => expect(n).toEqual([...n].sort((a, b) => a! - b!))
+    ascending((await api.brand('toyota', 'price')).vehicles.map((v) => v.buyFrom))
+    ascending((await api.searchVehicles('', { availability: 'buy', sort: 'price' })).map((v) => v.buyFrom))
+    ascending((await api.searchVehicles('', { availability: 'rent', sort: 'price' })).map((v) => v.rentFrom))
+    expect((await api.searchVehicles('', { sort: 'price' })).at(-1)?.buyFrom).toBeUndefined()
+  })
+  it('puts the cars most customers saved first and follows new saves', async () => {
+    const api = await as('customer')
+    const first = async () => (await api.brand('toyota', 'favorites')).vehicles.slice(0, 2).map((v) => v.id)
+    expect(await first()).toEqual(['hilux', 'corolla'])
+    await api.setFavorite('vehicle', 'corolla', true)
+    expect(await first()).toEqual(['corolla', 'hilux'])
+  })
+  it('saves companies as well as cars', async () => {
+    const api = await as('customer')
+    await api.setFavorite('seller', 'summit-4x4', true)
+    await api.setFavorite('brand', 'suzuki', false)
+    const { sellers, brands } = await api.favorites()
+    expect(sellers.map((s) => s.id)).toEqual(['summit-4x4', 'coastline-rentals'])
+    expect(brands).toEqual([])
+    await expect(api.setFavorite('brand', 'nope', true)).rejects.toMatchObject({ code: 'not_found' })
   })
 })
 

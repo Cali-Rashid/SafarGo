@@ -6,7 +6,7 @@ import { useAsync } from '../lib/useAsync'
 import { Field, Segmented } from './ui'
 
 const NUMERIC = ['minPrice', 'maxPrice', 'minHp'] as const
-const TEXT = ['condition', 'brand', 'model', 'body', 'location', 'availability'] as const
+const TEXT = ['condition', 'brand', 'model', 'body', 'location', 'availability', 'sort'] as const
 
 export function filtersFromParams(params: URLSearchParams): Filters {
   const filters: Record<string, string | number> = {}
@@ -51,6 +51,9 @@ export function FilterFields({ type, value, onChange }: { type: SearchType; valu
   return (
     <div className="filter-fields">
       {failed}
+      <Field label="Sort by">
+        <select {...text('sort')}><option value="">Most relevant</option><option value="price">Price, low to high</option></select>
+      </Field>
       <Field label="Availability">
         <select {...text('availability', { minPrice: undefined, maxPrice: undefined })}>
           <option value="">Any</option><option value="buy">To buy</option><option value="rent">To rent</option><option value="both">Both</option>
@@ -92,7 +95,7 @@ export function SearchBar({ type: initialType = 'cars', query: initialQuery = ''
   const [filters, setFilters] = useState(initialFilters)
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLFormElement>(null)
-  const count = [...searchParams(type, '', filters)].length - 1
+  const count = [...searchParams(type, '', { ...filters, sort: undefined })].length - 1
   const [label, placeholder] = prompts[type]
 
   useEffect(() => {

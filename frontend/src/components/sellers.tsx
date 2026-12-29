@@ -2,6 +2,7 @@ import { MapPin, Star } from 'lucide-react'
 import { Link } from 'react-router'
 import type { Brand, Seller } from '../api'
 import { plural, roleLabel } from '../lib/format'
+import { FavoriteButton } from './FavoriteButton'
 import { Picture } from './ui'
 
 const mapUrl = (s: Seller) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.name}, ${s.address}`)}`
@@ -26,6 +27,7 @@ export function SellerList({ sellers }: { sellers: Seller[] }) {
           <div><h3><Link to={`/sellers/${s.id}`}>{s.name}</Link></h3><p>{roleLabel[s.kind]}</p><p>{place(s)}</p></div>
           <Rating seller={s} />
           <MapLink seller={s} />
+          <FavoriteButton kind="seller" id={s.id} name={s.name} />
         </li>
       ))}
     </ul>
@@ -36,7 +38,7 @@ export function BrandGrid({ brands }: { brands: Brand[] }) {
   return (
     <ul className="brand-grid">
       {brands.map((b) => (
-        <li key={b.id}><Link to={`/brands/${b.id}`}><Picture src={b.logoUrl} alt="" fallback={b.name[0]} className="brand-mark" />{b.name}</Link></li>
+        <li key={b.id}><Link to={`/brands/${b.id}`}><Picture src={b.logoUrl} alt="" fallback={b.name[0]} className="brand-mark" />{b.name}</Link><FavoriteButton kind="brand" id={b.id} name={b.name} /></li>
       ))}
     </ul>
   )

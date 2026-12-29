@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { api, type Enquiry } from '../api'
-import { BrandGrid } from '../components/sellers'
+import { BrandGrid, SellerList } from '../components/sellers'
 import { Async, Message, Picture, Tabs, useTab, useTitle } from '../components/ui'
 import { VehicleGrid } from '../components/vehicles'
 import { formatDate } from '../lib/dates'
@@ -81,13 +81,24 @@ function RecommendationsTab() {
 }
 
 function FavoritesTab() {
-  const { favorites } = useSession()
+  const { isFavorite } = useSession()
   const state = useAsync(() => api.favorites(), [])
   return (
     <Async state={state}>
-      {(list) => {
-        const saved = list.filter((v) => favorites.has(v.id))
-        return saved.length ? <><h2 className="sr-only">Saved vehicles</h2><VehicleGrid vehicles={saved} /></> : <Message title="No favorites yet" action={browse}>Use the heart on any vehicle to save it.</Message>
+      {(saved) => {
+        const vehicles = saved.vehicles.filter((v) => isFavorite('vehicle', v.id))
+        const brands = saved.brands.filter((b) => isFavorite('brand', b.id))
+        const sellers = saved.sellers.filter((s) => isFavorite('seller', s.id))
+        if (!vehicles.length && !brands.length && !sellers.length) {
+          return <Message title="No favorites yet" action={browse}>Use the heart on any car, brand, dealership or rental agency to save it.</Message>
+        }
+        return (
+          <>
+            {vehicles.length > 0 && <section><h2>Cars</h2><VehicleGrid vehicles={vehicles} /></section>}
+            {brands.length > 0 && <section><h2>Brands</h2><BrandGrid brands={brands} /></section>}
+            {sellers.length > 0 && <section><h2>Dealerships and rental agencies</h2><SellerList sellers={sellers} /></section>}
+          </>
+        )
       }}
     </Async>
   )

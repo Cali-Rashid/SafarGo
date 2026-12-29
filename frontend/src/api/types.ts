@@ -112,6 +112,8 @@ export interface Filters {
   body?: BodyType
   location?: string
   availability?: 'buy' | 'rent' | 'both'
+  /** Lowest price first. Most relevant first when left out. */
+  sort?: 'price'
 }
 
 export interface FilterOptions {
@@ -126,7 +128,16 @@ export interface Home {
   popular: VehicleSummary[]
 }
 
-export type BrandSort = 'latest' | 'popularity'
+/** `price` is lowest first; `favorites` is saved by the most customers first. */
+export type BrandSort = 'latest' | 'price' | 'favorites' | 'popularity'
+
+export type FavoriteKind = 'vehicle' | 'brand' | 'seller'
+
+export interface Favorites {
+  vehicles: VehicleSummary[]
+  brands: Brand[]
+  sellers: Seller[]
+}
 
 /**
  * A record that a customer opened a WhatsApp chat about a vehicle. SafarGo does
@@ -262,8 +273,8 @@ export interface Api {
   seller(id: string): Promise<SellerDetail>
   addReview(sellerId: string, rating: number, text: string): Promise<void>
 
-  favorites(): Promise<VehicleSummary[]>
-  setFavorite(vehicleId: string, saved: boolean): Promise<void>
+  favorites(): Promise<Favorites>
+  setFavorite(kind: FavoriteKind, id: string, saved: boolean): Promise<void>
   history(): Promise<History>
   recommendations(): Promise<Recommendations>
   enquiries(): Promise<Enquiry[]>

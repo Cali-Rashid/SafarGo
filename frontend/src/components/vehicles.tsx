@@ -1,22 +1,10 @@
-import { ChevronLeft, ChevronRight, Gauge, Heart } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Gauge } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { VehicleSummary } from '../api'
 import { availabilityLabel, conditionLabel, formatNumber, formatPrice, vehicleName } from '../lib/format'
-import { useSession } from '../state/session'
+import { FavoriteButton } from './FavoriteButton'
 import { Picture } from './ui'
-
-export function FavoriteButton({ vehicle }: { vehicle: VehicleSummary }) {
-  const { user, favorites, toggleFavorite } = useSession()
-  if (user && user.role !== 'customer') return null
-  const saved = favorites.has(vehicle.id)
-  return (
-    <button
-      type="button" className="icon-btn favorite" aria-pressed={saved}
-      aria-label={`Save ${vehicleName(vehicle)} to favorites`} onClick={() => toggleFavorite(vehicle.id)}
-    ><Heart /></button>
-  )
-}
 
 export function Prices({ vehicle: v }: { vehicle: VehicleSummary }) {
   if (v.buyFrom == null && v.rentFrom == null) return <p className="prices">No current offers</p>
@@ -39,7 +27,7 @@ export function VehicleCard({ vehicle: v, variant = 'plain' }: { vehicle: Vehicl
           <h3><Link to={`/vehicles/${v.id}`}>{v.model}</Link></h3>
           <p><Link to={`/brands/${v.brandId}`}>{v.brand.name}</Link>, {v.year}</p>
         </div>
-        <FavoriteButton vehicle={v} />
+        <FavoriteButton kind="vehicle" id={v.id} name={vehicleName(v)} />
       </header>
       <div className="vehicle-image">
         {variant === 'large' && <span className="watermark" aria-hidden="true" data-text={v.brand.name} />}

@@ -2,6 +2,7 @@ import { MessageCircle, Phone } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, type SellerDetail } from '../api'
+import { FavoriteButton } from '../components/FavoriteButton'
 import { MapLink, place, Rating } from '../components/sellers'
 import { Async, Field, Form, Message, Picture, useTitle } from '../components/ui'
 import { formatDate } from '../lib/dates'
@@ -38,7 +39,7 @@ function SellerLoader({ id }: { id: string }) {
           <header className="seller-head">
             <Picture src={s.logoUrl} alt="" fallback={s.name[0]} className="avatar" />
             <div>
-              <h1>{s.name}</h1>
+              <header className="title-row"><h1>{s.name}</h1><FavoriteButton kind="seller" id={s.id} name={s.name} /></header>
               <p className="subtitle">{roleLabel[s.kind]}</p>
               <p>{s.about}</p>
               <p className="offer-links"><Rating seller={s} /> {s.address && <><span>{place(s)}</span><MapLink seller={s} /></>}</p>

@@ -16,6 +16,7 @@ export interface StoredEnquiry {
   id: string; customerId: string; offerId: string; createdAt: string; startDate?: string; days?: number
 }
 export interface Customer {
+  /** `kind:id`, such as `vehicle:jimny` or `seller:harbour-motors`. */
   favorites: string[]; viewedVehicles: string[]; viewedBrands: string[]; searches: string[]
 }
 
@@ -143,13 +144,19 @@ const review = (id: string, sellerId: string, author: string, rating: number, ag
   id, sellerId, author, rating, text, createdAt: daysAgo(ago),
 })
 
+/** Other customers' saved cars, so that sorting by favorites has something to sort. */
+const otherCustomers: Record<string, Customer> = Object.fromEntries(
+  [['hilux', 'jimny', 'corolla'], ['hilux', 'patrol', 'corolla'], ['hilux', 'mustang', 'land-cruiser'], ['z', 'patrol', '3-series']]
+    .map((ids, i) => [`sample-${i + 1}`, { favorites: ids.map((x) => `vehicle:${x}`), viewedVehicles: [], viewedBrands: [], searches: [] }]),
+)
+
 export function seed(): Db {
   const pastStart = daysAgo(6).slice(0, 10)
   const corollaRental = offers.find((o) => o.vehicleId === 'swift' && o.mode === 'rent')!
   const tucsonSale = offers.find((o) => o.vehicleId === 'tucson' && o.mode === 'buy')!
   const jimny = vehicles.find((v) => v.id === 'jimny')!
   return structuredClone({
-    version: 1,
+    version: 2,
     sessionUserId: null,
     featuredBrandId: 'toyota',
     users, brands, sellers, vehicles, offers,
@@ -168,8 +175,9 @@ export function seed(): Db {
     reviewRights: ['u-customer:coastline-rentals'],
     customers: {
       'u-customer': {
-        favorites: ['jimny', 'z'], viewedVehicles: ['jimny', 'corolla', 'z'], viewedBrands: ['suzuki', 'toyota'], searches: ['SUV', 'Toyota'],
+        favorites: ['vehicle:jimny', 'vehicle:z', 'brand:suzuki', 'seller:coastline-rentals'], viewedVehicles: ['jimny', 'corolla', 'z'], viewedBrands: ['suzuki', 'toyota'], searches: ['SUV', 'Toyota'],
       },
+      ...otherCustomers,
     },
     enquiries: [
       { id: 'e1', customerId: 'u-customer', offerId: corollaRental.id, createdAt: daysAgo(9), startDate: pastStart, days: 3 },

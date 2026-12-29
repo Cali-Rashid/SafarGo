@@ -73,6 +73,7 @@ The backend is built separately. The interface calls only the `Api` interface in
 - `api/mock/mockApi.ts` shows the expected behaviour of every call, and its tests describe the rules.
 - Failures must be thrown as `ApiError`. The code decides what the user sees: `unauthenticated` asks them to sign in again and keeps what they typed; `network` offers a retry.
 - The server must enforce roles, ownership, approval and who can review. The interface does not provide security.
+- Sorting by price, favorites and popularity happens on the server.
 - Prices, quantities, popularity, search order, distances, `datesPassed` and `canReview` come from the server.
 - Images are plain URLs when read. When submitted they are currently data URLs, at most 1000 px on the longest side; agree an upload method.
 - Lists are returned whole. Agree on paging before there are many vehicles.
@@ -87,13 +88,14 @@ The backend is built separately. The interface calls only the `Api` interface in
 | 2026-12-28 | Subtitles use a dark yellow (`#946200`); orange buttons have black text | Bright yellow, or white on orange, is too faint to read |
 | 2026-12-29 | Headings use `#F06000`; the logo and buttons keep `#FF6600` | `#FF6600` on white is just under the contrast minimum for large text |
 | 2026-12-29 | The Dealerships search category also lists rental agencies, labelled as such | The specification asks for both to be findable but names three categories |
+| 2026-12-29 | Ascending means price, low to high. It is on brand pages and in the search filters | Owner placed it with filtering; price is the assumed field |
+| 2026-12-29 | Customers can save cars, brands, dealerships and rental agencies. The favorites sort puts the cars saved by most customers first | Owner's definition of favorites |
+| 2026-12-29 | Car illustrations stay for now | Owner does not need real photos yet |
 | 2026-12-29 | The backend is built by someone else; this work covers the frontend only | Requested by the project owner |
 | 2026-12-28 | Filters are a dropdown on the homepage and a side panel on wide results pages | Combines the specification with the reference design |
 
 ## Open questions
 
-- Ascending sort: by which field? Not shown until decided.
-- Favorites sort: what does it mean? Not shown until decided.
 - Reviews: who may review, now that no completed transaction is recorded? The form appears only when the API says `canReview`. Scale and moderation are also open; the sample uses 5.
 - Rental return date: currently start date plus number of days (`returnDate` in `lib/dates.ts`).
 - Recommendations: exact logic. The sample lists matches for the customer's recent searches.
@@ -110,5 +112,5 @@ The backend is built separately. The interface calls only the `Api` interface in
 ## Backlog
 
 - Owner decisions on the open questions above
-- Real vehicle photos, seller details and a complete stacked logo
+- Seller details and a complete stacked logo
 - Checks in Safari and Firefox, on real phones and with a screen reader

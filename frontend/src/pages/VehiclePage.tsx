@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, type OfferWithSeller, type VehicleDetail } from '../api'
 import { DealDialog } from '../components/DealDialog'
+import { FavoriteButton } from '../components/FavoriteButton'
 import { MapLink, place, Rating } from '../components/sellers'
 import { Async, Message, Picture, useTitle } from '../components/ui'
-import { Carousel, FavoriteButton } from '../components/vehicles'
+import { Carousel } from '../components/vehicles'
 import { availabilityLabel, bodyLabel, conditionLabel, formatKm, formatNumber, formatPrice, plural, vehicleName } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
 import { useSession } from '../state/session'
@@ -76,7 +77,7 @@ function Detail({ vehicle: v }: { vehicle: VehicleDetail }) {
           <header>
             <Picture src={v.brand.logoUrl} alt="" fallback={v.brand.name[0]} className="brand-mark" />
             <div><h1>{v.model}</h1><p><Link to={`/brands/${v.brandId}`}>{v.brand.name}</Link></p></div>
-            <FavoriteButton vehicle={v} />
+            <FavoriteButton kind="vehicle" id={v.id} name={vehicleName(v)} />
           </header>
           <dl className="price-block">
             {v.buyFrom != null && <div><dt>Buy from</dt><dd>{formatPrice(v.buyFrom)}</dd></div>}

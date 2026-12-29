@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { api, type User } from '../api'
+import { api, type FavoriteKind, type User } from '../api'
 import { AuthDialog } from '../components/AuthDialog'
 
 interface Session {
@@ -15,11 +15,13 @@ interface Session {
   /** A message about something that failed away from any form. */
   notice?: string
   setNotice: (notice?: string) => void
-  favorites: Set<string>
-  toggleFavorite: (vehicleId: string) => void
+  isFavorite: (kind: FavoriteKind, id: string) => boolean
+  toggleFavorite: (kind: FavoriteKind, id: string) => void
   unread: number
   refreshUnread: () => void
 }
+
+const favoriteKey = (kind: FavoriteKind, id: string) => `${kind}:${id}`
 
 const Context = createContext<Session | null>(null)
 
@@ -52,7 +54,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setUnread(0)
     if (!userId) return
     refreshUnread()
-    if (isCustomer) api.favorites().then((list) => setFavorites(new Set(list.map((v) => v.id))), () => undefined)
+    if (isCustomer) {
+      api.favorites().then(({ vehicles, brands, sellers }) => setFavorites(new Set([
+        ...vehicles.map((v) => favoriteKey('vehicle', v.id)),
+        ...brands.map((b) => favoriteKey('brand', b.id)),
+        ...sellers.map((s) => favoriteKey('seller', s.id)),
+      ])), () => undefined)
+    }
   }, [userId, isCustomer, refreshUnread])
 
   const askToSignIn = useCallback<Session['askToSignIn']>((action, reason) => setPrompt({ action, reason }), [])
@@ -61,26 +69,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     else setPrompt({ action, reason })
   }, [user])
 
-  const toggleFavorite = useCallback((vehicleId: string) => {
+  const isFavorite = useCallback((kind: FavoriteKind, id: string) => favorites.has(favoriteKey(kind, id)), [favorites])
+
+  const toggleFavorite = useCallback((kind: FavoriteKind, id: string) => {
+    const key = favoriteKey(kind, id)
     withSignIn((signedIn) => {
       if (signedIn.role !== 'customer') return
-      const saved = !favorites.has(vehicleId)
+      const saved = !favorites.has(key)
       const apply = (on: boolean) => setFavorites((prev) => {
         const next = new Set(prev)
-        if (on) next.add(vehicleId)
-        else next.delete(vehicleId)
+        if (on) next.add(key)
+        else next.delete(key)
         return next
       })
       apply(saved)
-      api.setFavorite(vehicleId, saved).catch(() => {
+      api.setFavorite(kind, id, saved).catch(() => {
         apply(!saved)
         setNotice('Your favorites could not be updated. Try again.')
       })
-    }, 'Sign in to save vehicles to your favorites.')
+    }, 'Sign in to save cars and companies to your favorites.')
   }, [favorites, withSignIn])
 
   const value = useMemo<Session>(() => ({
-    user, ready, setUser, withSignIn, askToSignIn, notice, setNotice, favorites, toggleFavorite, unread, refreshUnread,
+    user, ready, setUser, withSignIn, askToSignIn, notice, setNotice, isFavorite, toggleFavorite, unread, refreshUnread,
     signOut: async () => {
       try {
         await api.signOut()
@@ -89,7 +100,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setNotice('You could not be signed out. Try again.')
       }
     },
-  }), [user, ready, withSignIn, askToSignIn, notice, favorites, toggleFavorite, unread, refreshUnread])
+  }), [user, ready, withSignIn, askToSignIn, notice, isFavorite, toggleFavorite, unread, refreshUnread])
 
   return (
     <Context.Provider value={value}>

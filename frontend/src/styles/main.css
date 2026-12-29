@@ -105,7 +105,7 @@ dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .status-rejected { background: #fde4e1; color: var(--red); }
 .count { min-width: 22px; padding: 0 6px; border-radius: 99px; background: var(--orange); color: var(--black); font-size: 0.8125rem; font-weight: 700; line-height: 22px; text-align: center; }
 
-.segmented { display: inline-flex; max-width: 100%; }
+.segmented { display: inline-flex; flex-wrap: wrap; max-width: 100%; }
 .segmented label { position: relative; }
 .segmented input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .segmented span { display: block; padding: 9px 18px; border-radius: 99px; font-weight: 600; }
@@ -279,6 +279,9 @@ dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 
 /* Brands, sellers, accounts */
 .brand-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.brand-grid li { position: relative; }
+.sheet .brand-grid .favorite { position: absolute; top: 6px; right: 6px; background: transparent; }
+.title-row { display: flex; align-items: center; gap: 12px; }
 .brand-grid a { display: grid; justify-items: center; gap: 12px; padding: 24px 12px; border-radius: var(--radius); background: var(--grey-light); font-weight: 650; text-decoration: none; }
 .brand-grid a:hover { background: var(--orange-tint); }
 .brand-grid .brand-mark { width: 56px; height: 56px; }
@@ -342,6 +345,9 @@ td.actions { text-align: right; white-space: nowrap; padding-right: 0; }
   .offer-price { min-width: 0; }
   .model-list > li > img, .model-list > li > .picture-fallback { width: 112px; height: 70px; }
   .model-list > li > .prices { flex: 1; }
+  .model-list > li > div { flex: 1 1 calc(100% - 140px); }
+  .brand-banner .watermark { display: none; }
+  .profile-head > div:not(.seller-contact) { flex-basis: calc(100% - 80px); }
   .seller-contact { width: 100%; }
   .profile-head .avatar, .seller-head .avatar { width: 60px; height: 60px; font-size: 1.5rem; }
 }
