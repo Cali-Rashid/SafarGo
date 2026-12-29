@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, type SellerDetail } from '../api'
 import { FavoriteButton } from '../components/FavoriteButton'
+import { ListingDetails, listingImage } from '../components/listings'
 import { RatingField } from '../components/reviews'
 import { MapLink, place, Rating } from '../components/sellers'
 import { Async, Field, Form, Message, Picture, useTitle } from '../components/ui'
@@ -55,11 +56,12 @@ function SellerLoader({ id }: { id: string }) {
             <ul className="model-list">
               {s.offers.map((o) => (
                 <li key={o.id}>
-                  <Picture src={o.vehicle.images[0]} alt="" fallback="No photo yet" />
+                  <Picture src={listingImage(o)} alt="" fallback="No photo yet" />
                   <div>
                     <h3><Link to={`/vehicles/${o.vehicleId}`}>{vehicleName(o.vehicle)}</Link></h3>
                     <p>{[o.vehicle.year, conditionLabel[o.condition], o.condition === 'used' && formatKm(o.mileageKm)].filter(Boolean).join(' · ')}</p>
                     <p>{o.quantity} available</p>
+                    <ListingDetails offer={o} sellerName={s.name} />
                   </div>
                   <p className="prices"><span><strong>{formatPrice(o.price)}</strong>{o.mode === 'rent' && '/day'}</span></p>
                 </li>

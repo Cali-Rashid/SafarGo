@@ -4,6 +4,7 @@ import { api, type Condition, type DealMode, type Offer, type VehicleDetail } fr
 import { formatDate, returnDate, today } from '../lib/dates'
 import { conditionLabel, formatKm, formatPrice, modeLabel, plural, vehicleName } from '../lib/format'
 import { enquiryMessage, whatsappLink } from '../lib/whatsapp'
+import { ListingDetails } from './listings'
 import { Dialog, Field, Segmented } from './ui'
 
 const MAX_DAYS = 365
@@ -66,6 +67,7 @@ export function DealDialog({ vehicle, initial, onClose }: {
           </label>
         ))}
       </fieldset>
+      {offer && <ListingDetails offer={offer} sellerName={offer.seller.name} />}
       {rental && offer && (
         <p className="deal-total"><span>{plural(dayCount, 'day')} at the listed price</span><strong>{formatPrice(offer.price * dayCount)}</strong></p>
       )}

@@ -22,7 +22,8 @@ export function Dialog({ title, onClose, className = '', children }: {
   return (
     <dialog
       ref={ref} className={`dialog ${className}`} aria-labelledby={titleId}
-      onCancel={(e) => { e.preventDefault(); onClose() }}
+      // Cancelling a file picker or an inner dialog also reaches this handler.
+      onCancel={(e) => { if (e.target !== ref.current) return; e.preventDefault(); onClose() }}
       onMouseDown={(e) => { if (e.target === ref.current) onClose() }}
     >
       <div className="dialog-body">

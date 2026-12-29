@@ -121,10 +121,22 @@ const rentRows: OfferRow[] = [
   ['hiace', 'airport-car-hire', 'used', 85, 61000, 3], ['tucson', 'coastline-rentals', 'used', 65, 19000, 3], ['swift', 'coastline-rentals', 'used', 29, 37000, 5],
   ['golf', 'airport-car-hire', 'used', 39, 33000, 4], ['jimny', 'coastline-rentals', 'used', 55, 14000, 2], ['x5', 'airport-car-hire', 'used', 140, 26000, 1], ['mustang', 'coastline-rentals', 'used', 175, 12000, 1],
 ]
+/** A few listings with the seller's own pictures and words. */
+const listingExtras: Record<string, Pick<Offer, 'images' | 'description'>> = {
+  'corolla:northgate-autos:used': {
+    images: (['side', 'front', 'rear'] as const).map((view) => carArt('sedan', '#dfe3e6', view)),
+    description: 'White, one previous owner, serviced every 10,000 km. Small scratch on the rear bumper.',
+  },
+  'swift:coastline-rentals:used': {
+    images: (['side', 'rear'] as const).map((view) => carArt('hatchback', '#2a4d8f', view)),
+    description: 'Blue, air conditioning, unlimited mileage inside the city. Collect with a full tank.',
+  },
+}
 const offers: Offer[] = [
   ...saleRows.map((r) => ({ mode: 'buy' as const, r })), ...rentRows.map((r) => ({ mode: 'rent' as const, r })),
 ].map(({ mode, r: [vehicleId, sellerId, condition, price, mileageKm, quantity] }, i) => ({
   id: `offer-${i + 1}`, vehicleId, sellerId, mode, condition, price, mileageKm, quantity, available: true,
+  ...(listingExtras[`${vehicleId}:${sellerId}:${condition}`] ?? { images: [], description: '' }),
 }))
 
 const user = (id: string, name: string, role: User['role'], email: string, businessId?: string): User => ({
@@ -175,7 +187,7 @@ export function seed(): Db {
   const tucsonSale = offers.find((o) => o.vehicleId === 'tucson' && o.mode === 'buy')!
   const jimny = vehicles.find((v) => v.id === 'jimny')!
   return structuredClone({
-    version: 3,
+    version: 4,
     sessionUserId: null,
     featuredBrandId: 'toyota',
     users, brands, sellers, vehicles, offers,
@@ -210,12 +222,12 @@ export function seed(): Db {
     submissions: [
       {
         id: 's1', businessId: 'coastline-rentals', businessName: 'Coastline Rentals', businessRole: 'agency', title: 'New listing: Suzuki Jimny', status: 'approved', createdAt: daysAgo(4),
-        change: { kind: 'offer', data: { vehicleId: jimny.id, mode: 'rent', condition: 'used', price: 55, mileageKm: 14000, quantity: 2, available: true } },
+        change: { kind: 'offer', data: { vehicleId: jimny.id, mode: 'rent', condition: 'used', price: 55, mileageKm: 14000, quantity: 2, available: true, images: [], description: '' } },
         summary: [{ field: 'Price per day', to: '$55' }, { field: 'Quantity', to: '2' }],
       },
       {
         id: 's2', businessId: 'harbour-motors', businessName: 'Harbour Motors', businessRole: 'dealership', title: 'New listing: Volkswagen Golf', status: 'pending', createdAt: daysAgo(1),
-        change: { kind: 'offer', data: { vehicleId: 'golf', mode: 'buy', condition: 'used', price: 19400, mileageKm: 31000, quantity: 1, available: true } },
+        change: { kind: 'offer', data: { vehicleId: 'golf', mode: 'buy', condition: 'used', price: 19400, mileageKm: 31000, quantity: 1, available: true, images: [], description: '' } },
         summary: [{ field: 'Condition', to: 'Used' }, { field: 'Price', to: '$19,400' }, { field: 'Quantity', to: '1' }, { field: 'Mileage', to: '31,000 km' }],
       },
     ],

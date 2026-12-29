@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, today } from '../../lib/dates'
-import type { Api } from '../types'
+import type { Api, NewVehicleInput, OfferInput, RegisterInput, SubmissionChange } from '../types'
 import { createMockApi } from './mockApi'
 
 function memoryStorage(): Storage {
@@ -15,7 +15,7 @@ const as = async (name: string): Promise<Api> => {
   await api.signIn(`${name}@example.com`, '')
   return api
 }
-const listing = { vehicleId: 'swift', mode: 'buy', condition: 'used', price: 5000, mileageKm: 10, quantity: 1, available: true } as const
+const listing = { vehicleId: 'swift', mode: 'buy', condition: 'used', price: 5000, mileageKm: 10, quantity: 1, available: true, images: [] as string[], description: '' } satisfies OfferInput
 
 describe('guests', () => {
   it('can browse but not enquire or save', async () => {
@@ -116,6 +116,74 @@ describe('business submissions', () => {
     const other = (await api.vehicle('hilux')).offers[0]
     await expect(api.submit({ kind: 'offer', targetId: other.id, data: { ...listing, vehicleId: 'hilux' } })).rejects.toMatchObject({ code: 'forbidden' })
     await expect(api.submit({ kind: 'offer', data: { ...listing, mode: 'rent' } })).rejects.toMatchObject({ code: 'forbidden' })
+  })
+})
+
+describe('sellers listing their own cars', () => {
+  const specs = { brandId: '', brandName: 'Kia', model: 'Sportage', year: 2022, body: 'suv', transmission: 'Automatic', fuel: 'Petrol', engine: '2.0 L', horsepower: 150, background: '', images: ['data:a'] } satisfies NewVehicleInput
+  const newCar: SubmissionChange = { kind: 'offer', data: { ...listing, vehicleId: '', images: ['data:a'], description: 'Red' }, newVehicle: specs }
+  const approveAll = async (api: Api) => {
+    await api.signIn('admin@example.com', '')
+    for (const s of (await api.adminSubmissions()).filter((x) => x.status === 'pending')) await api.adminDecide(s.id, true)
+  }
+  it('show their photos and description once approved', async () => {
+    const api = await as('dealer')
+    await api.submit({ kind: 'offer', data: { ...listing, images: ['data:a'], description: 'One owner' } })
+    await approveAll(api)
+    expect((await api.vehicle('swift')).offers.find((o) => o.price === 5000)).toMatchObject({ images: ['data:a'], description: 'One owner' })
+  })
+  it('can add a car and brand that are missing, without duplicates', async () => {
+    const api = await as('dealer')
+    await api.submit(newCar)
+    await api.submit(newCar)
+    expect(await api.searchBrands('kia')).toEqual([])
+    await approveAll(api)
+    expect(await api.searchBrands('kia')).toHaveLength(1)
+    const found = await api.searchVehicles('kia sportage', {})
+    expect(found).toHaveLength(1)
+    expect((await api.vehicle(found[0].id)).offers).toHaveLength(2)
+    await api.signIn('dealer@example.com', '')
+    await expect(api.submit(newCar)).rejects.toMatchObject({ code: 'invalid' })
+  })
+})
+
+describe('signing up', () => {
+  const person = { name: 'Ada', email: 'ada@example.com', phone: '1', password: 'x' }
+  const dealer: RegisterInput = { ...person, role: 'dealership', business: { name: 'Ada Cars', about: '', address: '1 Road', area: 'Westside', phone: '1', whatsapp: '+1 202 555 0199' } }
+  const decide = async (api: Api, approve: boolean) => {
+    await api.signIn('admin@example.com', '')
+    await api.adminDecide((await api.adminSubmissions()).find((s) => s.change.kind === 'registration' && s.status === 'pending')!.id, approve)
+    await api.signIn(person.email, '')
+  }
+  it('lets customers start at once and never creates admins', async () => {
+    const api = createMockApi(memoryStorage())
+    expect((await api.register({ ...person, role: 'customer' })).role).toBe('customer')
+    await expect(api.register({ ...person, email: 'b@example.com', role: 'admin' as never })).rejects.toMatchObject({ code: 'forbidden' })
+  })
+  it('hides a business until it is approved, and lets it try again', async () => {
+    const api = createMockApi(memoryStorage())
+    await api.register(dealer)
+    expect((await api.business()).approval).toBe('pending')
+    expect(await api.searchSellers('Ada Cars')).toEqual([])
+    await expect(api.submit({ kind: 'offer', data: listing })).rejects.toMatchObject({ code: 'forbidden' })
+    await expect(api.submit({ kind: 'registration', data: dealer.business! })).rejects.toMatchObject({ code: 'invalid' })
+    await decide(api, false)
+    expect((await api.business()).approval).toBe('rejected')
+    await api.submit({ kind: 'registration', data: dealer.business! })
+    await decide(api, true)
+    expect((await api.business()).approval).toBe('approved')
+    expect(await api.searchSellers('', 'Westside')).toHaveLength(1)
+    await api.submit({ kind: 'offer', data: listing })
+  })
+  it('gives a brand its existing page only if nobody manages it', async () => {
+    const nissan = createMockApi(memoryStorage())
+    await nissan.register({ ...person, role: 'brand', business: { name: 'nissan', about: '' } })
+    await decide(nissan, true)
+    expect((await nissan.business()).profile).toMatchObject({ id: 'nissan', name: 'Nissan' })
+    expect(await nissan.searchBrands('nissan')).toHaveLength(1)
+    const toyota = createMockApi(memoryStorage())
+    await toyota.register({ ...person, role: 'brand', business: { name: 'Toyota', about: '' } })
+    await expect(decide(toyota, true)).rejects.toMatchObject({ code: 'invalid' })
   })
 })
 

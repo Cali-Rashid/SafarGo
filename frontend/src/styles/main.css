@@ -269,6 +269,13 @@ dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .offer-options label { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-s); cursor: pointer; }
 .offer-options label:has(:checked) { border-color: var(--orange); background: var(--orange-tint); }
 .offer-options label > span:first-of-type { flex: 1; min-width: 0; }
+.account-types { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
+.listing-details { display: grid; justify-items: start; gap: 8px; margin-top: 8px; }
+.listing-details > p { max-width: 65ch; overflow-wrap: anywhere; }
+.listing-photos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0; border: 0; background: none; font-weight: 600; }
+.listing-photos img { width: 84px; height: 58px; object-fit: contain; border-radius: 8px; background: var(--grey-light); }
+.photo-list { display: grid; gap: 12px; }
+.photo-list img { display: block; width: 100%; max-height: 70vh; object-fit: contain; border-radius: var(--radius-s); background: var(--grey-light); }
 .offer-options small { display: block; font-size: 0.875rem; color: var(--ink-soft); }
 .offer-options .offer-price { min-width: 0; }
 .deal-total { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }

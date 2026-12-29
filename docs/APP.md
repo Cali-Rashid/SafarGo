@@ -22,13 +22,17 @@ touch with the seller. SafarGo is not a ride-hailing service and takes no paymen
 | Rental agency | Submit its own rental listings and details for approval |
 | Admin | Approve submissions; manage users, brands and cars; see enquiries and the action log |
 
+Anyone can sign up as a customer, dealership, rental agency or brand. A business
+stays hidden until an admin approves it. Admin accounts are only made by an admin.
+
 The interface only shows or hides things. A backend must enforce every rule.
 
 ## Main workflows
 
 1. **Buy or rent:** find a vehicle, choose Buy or Rent, sign in if needed, choose a seller (and dates for a rental), then continue on WhatsApp with a prepared message.
-2. **List a vehicle:** a business submits a new or changed record, an admin approves or rejects it, and only approved changes go public.
-3. **Run the platform:** an admin manages users, brands, cars and the featured brand. Each action is logged.
+2. **Join as a business:** sign up with the business details, wait for an admin's approval, and correct and resend them if rejected.
+3. **List a vehicle:** a business submits a new or changed record, an admin approves or rejects it, and only approved changes go public.
+4. **Run the platform:** an admin manages users, brands, cars and the featured brand. Each action is logged.
 
 ## Features
 
@@ -37,6 +41,8 @@ The interface only shows or hides things. A backend must enforce every rule.
 | Homepage, search, filters, vehicle, brand and seller pages | Done on sample data |
 | WhatsApp enquiries and "My enquiries" | Done on sample data |
 | Profile, history, favorites, recommendations | Done on sample data |
+| Business sign-up with admin approval | Done on sample data |
+| Sellers' own photos, descriptions and cars missing from the list | Done on sample data |
 | Business and admin dashboards | Done on sample data |
 | Car reviews | Done on sample data |
 | Business reviews and in-app notifications | Display done; rules open, see below |
@@ -47,10 +53,11 @@ The interface only shows or hides things. A backend must enforce every rule.
 Defined in `frontend/src/api/types.ts`.
 
 - **Brand** has many **Vehicles** (a model with its specifications and photos).
-- **Seller** is a dealership or a rental agency. An **Offer** is one seller's price, condition, mileage and quantity for one vehicle, to buy or to rent.
+- **Seller** is a dealership or a rental agency. An **Offer** is one seller's price, condition, mileage, quantity, photos and description for one vehicle, to buy or to rent.
 - **Enquiry** records that a customer opened a WhatsApp chat about an offer.
 - **VehicleReview** is one customer's rating and text for a vehicle, with their own statement on whether they bought or rented it. One per customer and vehicle; it can be edited.
 - **Submission** is a business's proposed change, awaiting an admin.
+- A `registration` submission is a new business account. The **Seller** or **Brand** record is created only when it is approved.
 - **User** has one role; business users are linked to one brand or seller.
 
 ## Architecture
@@ -74,6 +81,9 @@ The backend is built separately. The interface calls only the `Api` interface in
 - `api/mock/mockApi.ts` shows the expected behaviour of every call, and its tests describe the rules.
 - Failures must be thrown as `ApiError`. The code decides what the user sees: `unauthenticated` asks them to sign in again and keeps what they typed; `network` offers a retry.
 - The server must enforce roles, ownership, approval and who can review. The interface does not provide security.
+- The server must refuse `admin` at sign-up, hide businesses until approved, and refuse listings from them until then.
+- An offer submission may carry `newVehicle`, a car (and possibly brand) missing from the catalogue. On approval, reuse a matching entry rather than adding a duplicate.
+- Approving a brand sign-up whose brand already exists hands that page to the account, unless another account manages it.
 - Sorting by price, favorites and popularity happens on the server.
 - Prices, quantities, popularity, search order, distances, `datesPassed` and `canReview` come from the server.
 - Images are plain URLs when read. When submitted they are currently data URLs, at most 1000 px on the longest side; agree an upload method.
@@ -91,6 +101,8 @@ The backend is built separately. The interface calls only the `Api` interface in
 | 2026-12-29 | The Dealerships search category also lists rental agencies, labelled as such | The specification asks for both to be findable but names three categories |
 | 2026-12-29 | Ascending means price, low to high. It is on brand pages and in the search filters | Owner placed it with filtering; price is the assumed field |
 | 2026-12-29 | Customers can save cars, brands, dealerships and rental agencies. The favorites sort puts the cars saved by most customers first | Owner's definition of favorites |
+| 2026-12-29 | Sellers add their own photos and description to a listing, and can list a car that is not in the catalogue | Approved by the project owner |
+| 2026-12-29 | Sign-up asks for the account type. Businesses need an admin's approval before they are public | Approved by the project owner; stops people posing as a business |
 | 2026-12-29 | Any customer can review a car and must state whether they bought or rented it. The statement is shown as a label and is not verified | Requested by the project owner; SafarGo does not see the deals |
 | 2026-12-29 | No side-by-side comparison page | Requested by the project owner |
 | 2026-12-29 | Car illustrations stay for now | Owner does not need real photos yet |
@@ -100,6 +112,7 @@ The backend is built separately. The interface calls only the `Api` interface in
 ## Open questions
 
 - Dealership and agency reviews: who may write them, now that no completed transaction is recorded? That form appears only when the API says `canReview`.
+- Business checks: what proof should an admin ask for before approving a brand or dealer?
 - Review moderation, and the rating scale: 1 to 5 is assumed.
 - Rental return date: currently start date plus number of days (`returnDate` in `lib/dates.ts`).
 - Recommendations: exact logic. The sample lists matches for the customer's recent searches.

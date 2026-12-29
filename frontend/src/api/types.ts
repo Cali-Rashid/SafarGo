@@ -2,6 +2,8 @@ export type Role = 'customer' | 'brand' | 'dealership' | 'agency' | 'admin'
 export type BusinessRole = 'brand' | 'dealership' | 'agency'
 export type BodyType = 'sedan' | 'hatchback' | 'coupe' | 'suv' | 'pickup' | 'van'
 export type Condition = 'new' | 'used'
+/** What someone can sign up as. Admin accounts are only made by an admin. */
+export type SignUpRole = 'customer' | BusinessRole
 /** `buy` offers are sold by dealerships, `rent` offers are let by rental agencies. */
 export type DealMode = 'buy' | 'rent'
 
@@ -79,6 +81,9 @@ export interface OfferInput {
   mileageKm: number
   quantity: number
   available: boolean
+  /** The seller's own photos of this vehicle. */
+  images: string[]
+  description: string
 }
 
 export interface Offer extends OfferInput {
@@ -210,13 +215,32 @@ export interface BusinessInput {
   logoUrl?: string
   about: string
   address?: string
+  /** City or district, used by the location filter. */
+  area?: string
   phone?: string
   whatsapp?: string
 }
 
+/** A model that is not in the catalogue yet. `brandId` is empty for a brand that is not either. */
+export interface NewVehicleInput extends VehicleInput {
+  brandName?: string
+}
+
+export interface RegisterInput {
+  role: SignUpRole
+  name: string
+  email: string
+  phone: string
+  password: string
+  /** Required for every role except customer. */
+  business?: BusinessInput
+}
+
 export type SubmissionChange =
+  /** A new business account. Its public page exists only after approval. */
+  | { kind: 'registration'; data: BusinessInput }
   | { kind: 'vehicle'; targetId?: string; data: VehicleInput }
-  | { kind: 'offer'; targetId?: string; data: OfferInput }
+  | { kind: 'offer'; targetId?: string; data: OfferInput; newVehicle?: NewVehicleInput }
   | { kind: 'business'; targetId: string; data: BusinessInput }
 
 export interface Submission {
@@ -234,6 +258,8 @@ export interface Submission {
 
 export interface Business {
   role: BusinessRole
+  /** Until approved, the business is not public and cannot submit listings. */
+  approval: Submission['status']
   profile: BusinessInput & { id: string }
   /** Brand accounts only. */
   vehicles: VehicleSummary[]
@@ -277,7 +303,8 @@ export type NewUser = Pick<User, 'name' | 'email' | 'role'>
 export interface Api {
   me(): Promise<User | null>
   signIn(email: string, password: string): Promise<User>
-  register(input: { name: string; email: string; phone: string; password: string }): Promise<User>
+  /** Signs the new user in. Business accounts wait for an admin's approval. */
+  register(input: RegisterInput): Promise<User>
   signOut(): Promise<void>
   updateProfile(input: ProfileInput): Promise<User>
 

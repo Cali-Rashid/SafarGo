@@ -1,14 +1,14 @@
 import { returnDate, today } from '../../lib/dates'
-import { bodyLabel, conditionLabel, formatKm, formatPrice } from '../../lib/format'
+import { bodyLabel, conditionLabel, formatKm, formatPrice, roleLabel } from '../../lib/format'
 import {
-  ApiError, type Api, type Brand, type BusinessRole, type Condition, type Enquiry, type FavoriteKind, type Filters, type Offer,
-  type OfferWithSeller, type OfferWithVehicle, type Role, type Submission, type SubmissionChange, type User,
+  ApiError, type Api, type Brand, type BusinessInput, type BusinessRole, type Condition, type Enquiry, type FavoriteKind, type Filters, type Offer,
+  type NewVehicleInput, type OfferWithSeller, type OfferWithVehicle, type Role, type Submission, type SubmissionChange, type User,
   type Vehicle, type VehicleSummary,
 } from '../types'
 import { seed, type Customer, type Db, type StoredEnquiry } from './data'
 
 const STORAGE_KEY = 'safargo-sample'
-const DB_VERSION = 3
+const DB_VERSION = 4
 const RATING_MAX = 5
 
 function load(storage?: Storage): Db {
@@ -149,6 +149,55 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
 
   // --- Submissions -------------------------------------------------------
 
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  const brandNamed = (name: string) => db.brands.find((b) => same(b.name, name))
+  /** The catalogue entry a seller's "not on the list" vehicle would duplicate. */
+  const existingVehicle = (v: NewVehicleInput) => {
+    const brandId = v.brandId || brandNamed(v.brandName ?? '')?.id
+    return db.vehicles.find((x) => x.brandId === brandId && same(x.model, v.model) && x.year === v.year)
+  }
+  const brandLabel = (v: NewVehicleInput) => (v.brandId ? find(db.brands, v.brandId, 'brand').name : v.brandName?.trim() ?? '')
+
+  /** The public record of a business. Missing until its registration is approved. */
+  const businessRecord = (role: Role, businessId: string) =>
+    role === 'brand' ? db.brands.find((b) => b.id === businessId) : db.sellers.find((s) => s.id === businessId)
+  const registrationOf = (businessId: string) =>
+    db.submissions.filter((s) => s.businessId === businessId && s.change.kind === 'registration').at(-1)
+
+  const checkBusiness = (role: BusinessRole, data: BusinessInput) => {
+    if (!data.name.trim()) throw new ApiError('invalid', 'Enter the business name.')
+    if (role === 'brand') return
+    if (!data.address?.trim() || !data.area?.trim()) throw new ApiError('invalid', 'Enter the address and the city or area.')
+    if (!/^\+[0-9][0-9 ]{7,18}$/.test(data.whatsapp ?? '')) throw new ApiError('invalid', 'Enter the WhatsApp number with its country code, starting with +.')
+  }
+  const submitRegistration = (role: BusinessRole, businessId: string, data: BusinessInput) => {
+    checkBusiness(role, data)
+    const change: SubmissionChange = { kind: 'registration', data }
+    const summary = summariseChange(change)
+    if (role === 'brand' && brandNamed(data.name)) summary.push({ field: 'Check first', to: `Approving gives this account control of the existing ${data.name} page` })
+    db.submissions.push({
+      id: id('s'), businessId, businessName: data.name, businessRole: role, title: `New ${roleLabel[role].toLowerCase()} account: ${data.name}`,
+      change, summary, status: 'pending', createdAt: new Date().toISOString(),
+    })
+  }
+  const approveRegistration = (s: Submission, data: BusinessInput) => {
+    if (s.businessRole !== 'brand') {
+      const { name, logoUrl, about, address = '', area = '', phone = '', whatsapp = '' } = data
+      db.sellers.push({ id: s.businessId, kind: s.businessRole, name, logoUrl, about, address, area, phone, whatsapp, reviewCount: 0 })
+      return
+    }
+    const existing = brandNamed(data.name)
+    if (!existing) {
+      db.brands.push({ id: s.businessId, name: data.name, logoUrl: data.logoUrl, bio: data.about })
+      return
+    }
+    if (db.users.some((u) => u.businessId === existing.id)) throw new ApiError('invalid', `${existing.name} already has an account that manages it.`)
+    // The brand is already in the catalogue, so the account takes it over.
+    const pendingId = s.businessId
+    for (const u of db.users) if (u.businessId === pendingId) u.businessId = existing.id
+    for (const x of db.submissions) if (x.businessId === pendingId) x.businessId = existing.id
+  }
+
   const summariseChange = (change: SubmissionChange): Submission['summary'] => {
     const fields = (data: object): [string, string][] => {
       const entries: [string, string][] = []
@@ -160,7 +209,7 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
           : key === 'condition' ? conditionLabel[value as Condition]
           : key === 'body' ? bodyLabel[value as Vehicle['body']]
           : key === 'available' ? (value ? 'Yes' : 'No')
-          : key === 'images' ? `${value.length} attached`
+          : key === 'images' ? (value.length ? `${value.length} attached` : 'None')
           : key === 'logoUrl' ? 'Image attached'
           : String(value)
         const label = { mileageKm: 'Mileage', logoUrl: 'Logo', whatsapp: 'WhatsApp', images: 'Photos', body: 'Vehicle type' }[key]
@@ -170,10 +219,16 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
       return entries
     }
     const source =
-      change.kind === 'vehicle' ? db.vehicles.find((v) => v.id === change.targetId)
+      change.kind === 'registration' ? undefined
+      : change.kind === 'vehicle' ? db.vehicles.find((v) => v.id === change.targetId)
       : change.kind === 'offer' ? db.offers.find((o) => o.id === change.targetId)
       : db.brands.find((b) => b.id === change.targetId) ?? db.sellers.find((s) => s.id === change.targetId)
-    if (!source) return fields(change.data).map(([field, to]) => ({ field, to }))
+    if (!source) {
+      const vehicle = change.kind === 'offer' ? change.newVehicle : undefined
+      const { images: _, brandName: __, ...specs } = vehicle ?? {}
+      const all = [...(vehicle ? [['Brand', brandLabel(vehicle)] as [string, string]] : []), ...fields(specs), ...fields(change.data)]
+      return all.filter(([field, to]) => !(field === 'Photos' && to === 'None')).map(([field, to]) => ({ field, to }))
+    }
     const before: Record<string, unknown> = 'bio' in source ? { ...source, about: source.bio } : { ...source }
     const changed = Object.fromEntries(
       Object.entries(change.data).filter(([k, v]) => JSON.stringify(v ?? '') !== JSON.stringify(before[k] ?? '')),
@@ -184,11 +239,14 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
 
   const applyChange = (s: Submission) => {
     const { change } = s
-    if (change.kind === 'vehicle') saveVehicle(change.targetId, change.data)
+    if (change.kind === 'registration') approveRegistration(s, change.data)
+    else if (change.kind === 'vehicle') saveVehicle(change.targetId, change.data)
     else if (change.kind === 'offer') {
-      find(db.vehicles, change.data.vehicleId, 'vehicle')
-      if (change.targetId) Object.assign(find(db.offers, change.targetId, 'listing'), change.data)
-      else db.offers.push({ ...change.data, id: id('offer'), sellerId: s.businessId })
+      const data = { ...change.data }
+      if (change.newVehicle) data.vehicleId = addVehicle(change.newVehicle)
+      find(db.vehicles, data.vehicleId, 'vehicle')
+      if (change.targetId) Object.assign(find(db.offers, change.targetId, 'listing'), data)
+      else db.offers.push({ ...data, id: id('offer'), sellerId: s.businessId })
     } else if (s.businessRole === 'brand') {
       const { name, logoUrl, about } = change.data
       Object.assign(find(db.brands, change.targetId, 'brand'), { name, logoUrl, bio: about })
@@ -199,6 +257,19 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
     find(db.brands, input.brandId, 'brand')
     if (vehicleId) Object.assign(find(db.vehicles, vehicleId, 'vehicle'), input)
     else db.vehicles.push({ ...input, id: `${slug(input.model)}-${id('v')}`, addedAt: new Date().toISOString(), views: 0 })
+  }
+
+  /** Adds a seller's vehicle to the catalogue, reusing what is already there. */
+  const addVehicle = ({ brandName, ...input }: NewVehicleInput) => {
+    const existing = existingVehicle({ brandName, ...input })
+    if (existing) return existing.id
+    let brandId = input.brandId || brandNamed(brandName ?? '')?.id
+    if (!brandId) {
+      brandId = id('brand')
+      db.brands.push({ id: brandId, name: brandName!.trim(), bio: '' })
+    }
+    saveVehicle(undefined, { ...input, brandId })
+    return db.vehicles.at(-1)!.id
   }
 
   const removeVehicle = (vehicleId: string) => {
@@ -227,11 +298,17 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
       db.sessionUserId = user.id
       return user
     },
-    async register({ name, email, phone }) {
+    async register({ role, name, email, phone, business }) {
+      if (!['customer', 'brand', 'dealership', 'agency'].includes(role)) throw new ApiError('forbidden', 'This account type cannot be created here.')
       if (db.users.some((u) => u.email.toLowerCase() === email.trim().toLowerCase())) {
         throw new ApiError('invalid', 'An account already uses this email. Sign in instead.')
       }
-      const user: User = { id: id('u'), name: name.trim(), email: email.trim(), phone, address: '', role: 'customer', banned: false }
+      const user: User = { id: id('u'), name: name.trim(), email: email.trim(), phone, address: '', role, banned: false }
+      if (role !== 'customer') {
+        if (!business) throw new ApiError('invalid', 'Enter the business details.')
+        user.businessId = id(role)
+        submitRegistration(role, user.businessId, business)
+      }
       db.users.push(user)
       db.sessionUserId = user.id
       return user
@@ -251,7 +328,7 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
       return {
         brands: db.brands.map((b) => ({ id: b.id, name: b.name, models: db.vehicles.filter((v) => v.brandId === b.id).map((v) => v.model) })),
         bodies: [...new Set(db.vehicles.map((v) => v.body))].sort(),
-        locations: [...new Set(db.sellers.map((s) => s.area))].sort(),
+        locations: [...new Set(db.sellers.map((s) => s.area).filter(Boolean))].sort(),
       }
     },
     async searchVehicles(query, filters) {
@@ -382,22 +459,35 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
       const user = requireRole('brand', 'dealership', 'agency')
       const businessId = user.businessId ?? ''
       const submissions = db.submissions.filter((s) => s.businessId === businessId).sort(newest)
+      const registration = registrationOf(businessId)
+      if (registration?.change.kind === 'registration' && registration.status !== 'approved') {
+        return {
+          role: user.role as BusinessRole, approval: registration.status, profile: { ...registration.change.data, id: businessId },
+          vehicles: [], offers: [], submissions,
+        }
+      }
       if (user.role === 'brand') {
         const b = find(db.brands, businessId, 'brand')
         return {
-          role: 'brand', profile: { id: b.id, name: b.name, logoUrl: b.logoUrl, about: b.bio },
+          role: 'brand', approval: 'approved', profile: { id: b.id, name: b.name, logoUrl: b.logoUrl, about: b.bio },
           vehicles: latest().filter((v) => v.brandId === b.id).map(summarise), offers: [], submissions,
         }
       }
-      const { name, logoUrl, about, address, phone, whatsapp } = find(db.sellers, businessId, 'business')
+      const { name, logoUrl, about, address, area, phone, whatsapp } = find(db.sellers, businessId, 'business')
       return {
-        role: user.role as BusinessRole, profile: { id: businessId, name, logoUrl, about, address, phone, whatsapp },
+        role: user.role as BusinessRole, approval: 'approved', profile: { id: businessId, name, logoUrl, about, address, area, phone, whatsapp },
         vehicles: [], offers: db.offers.filter((o) => o.sellerId === businessId).map(withVehicle), submissions,
       }
     },
     async submit(change) {
       const user = requireRole('brand', 'dealership', 'agency')
       const businessId = user.businessId ?? ''
+      if (change.kind === 'registration') {
+        if (registrationOf(businessId)?.status !== 'rejected') throw new ApiError('invalid', 'These details have already been sent.')
+        submitRegistration(user.role as BusinessRole, businessId, change.data)
+        return
+      }
+      if (!businessRecord(user.role, businessId)) throw new ApiError('forbidden', 'An admin has to approve your business first.')
       const owned =
         change.kind === 'business' ? change.targetId === businessId
         : change.kind === 'vehicle' ? user.role === 'brand' && change.data.brandId === businessId
@@ -405,13 +495,18 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
         : user.role !== 'brand' && change.data.mode === (user.role === 'agency' ? 'rent' : 'buy')
           && (!change.targetId || find(db.offers, change.targetId, 'listing').sellerId === businessId)
       if (!owned) throw new ApiError('forbidden', 'You can only change your own records.')
+      if (change.kind === 'offer' && change.newVehicle) {
+        const v = change.newVehicle
+        if (change.targetId || !brandLabel(v) || !v.model.trim()) throw new ApiError('invalid', 'Enter the brand and model of the new vehicle.')
+        if (existingVehicle(v)) throw new ApiError('invalid', `${brandLabel(v)} ${v.model} ${v.year} is already on the list. Choose it there instead.`)
+      }
       const summary = summariseChange(change)
       if (!summary.length) throw new ApiError('invalid', 'Nothing has changed yet.')
       const name = (vehicleId: string) => { const v = summarise(find(db.vehicles, vehicleId, 'vehicle')); return `${v.brand.name} ${v.model}` }
       const title =
         change.kind === 'business' ? 'Business details'
         : change.kind === 'vehicle' ? `${change.targetId ? 'Edit' : 'New vehicle'}: ${change.data.model}`
-        : `${change.targetId ? 'Edit listing' : 'New listing'}: ${name(change.data.vehicleId)}`
+        : `${change.targetId ? 'Edit listing' : 'New listing'}: ${change.newVehicle ? `${brandLabel(change.newVehicle)} ${change.newVehicle.model}` : name(change.data.vehicleId)}`
       const businessName = user.role === 'brand' ? find(db.brands, businessId, 'brand').name : find(db.sellers, businessId, 'business').name
       db.submissions.push({
         id: id('s'), businessId, businessName, businessRole: user.role as BusinessRole, title, change, summary,
@@ -439,6 +534,7 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
       if (admin.id === userId) throw new ApiError('invalid', 'You cannot delete the account you are signed in with.')
       const user = find(db.users, userId, 'user')
       db.users = db.users.filter((u) => u.id !== userId)
+      db.submissions = db.submissions.filter((s) => s.businessId !== user.businessId || s.change.kind !== 'registration' || s.status !== 'pending')
       adminAction(`Deleted user ${user.name}`)
     },
     async adminSetBanned(userId, banned) {
@@ -485,8 +581,12 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
       if (s.status !== 'pending') throw new ApiError('invalid', 'This submission has already been decided.')
       if (approve) applyChange(s)
       s.status = approve ? 'approved' : 'rejected'
+      const registration = s.change.kind === 'registration'
+      const outcome = registration
+        ? (approve ? 'Your public page is live and you can add listings.' : 'Check your details on the dashboard and send them again.')
+        : approve ? 'The change is now live.' : 'The change was not published.'
       for (const u of db.users.filter((x) => x.businessId === s.businessId)) {
-        notify(u.id, `${s.title} was ${s.status}`, approve ? 'The change is now live.' : 'The change was not published.', '/dashboard?tab=submissions')
+        notify(u.id, `${s.title} was ${s.status}`, outcome, registration ? '/dashboard' : '/dashboard?tab=submissions')
       }
       adminAction(`${approve ? 'Approved' : 'Rejected'} "${s.title}" from ${s.businessName}`)
     },

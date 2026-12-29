@@ -4,6 +4,7 @@ import { api, type OfferWithVehicle, type VehicleSummary } from '../api'
 import { BusinessForm, OfferForm, VehicleForm } from '../components/editors'
 import { Async, Dialog, Message, Picture, Tabs, useTab, useTitle } from '../components/ui'
 import { SubmissionList } from '../components/SubmissionList'
+import { listingImage } from '../components/listings'
 import { conditionLabel, formatKm, formatNumber, formatPrice, roleLabel, vehicleName } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
 
@@ -18,13 +19,32 @@ export function DashboardPage() {
 
   return (
     <Async state={state}>
-      {({ role, profile, vehicles, offers, submissions }) => {
+      {({ role, approval, profile, vehicles, offers, submissions }) => {
         const isBrand = role === 'brand'
         const mode = role === 'agency' ? 'rent' : 'buy'
         const close = () => setEditing(null)
         const done = () => { close(); setSent(true); state.reload() }
         const start = (item: typeof editing) => { setSent(false); setEditing(item) }
         const pending = submissions.filter((s) => s.status === 'pending').length
+        if (approval !== 'approved') {
+          return (
+            <>
+              <header className="profile-head">
+                <Picture src={profile.logoUrl} alt="" fallback={profile.name[0]} className="avatar" />
+                <div><h1>{profile.name}</h1><p>{roleLabel[role]} account</p></div>
+              </header>
+              {approval === 'pending'
+                ? <Message title="Waiting for approval">An admin is checking your business. Customers cannot see it yet. You will be notified here, and then you can add your {isBrand ? 'vehicles' : 'listings'}.</Message>
+                : (
+                  <div className="narrow">
+                    <h2>Your business was not approved</h2>
+                    <p className="lead">Check that everything below is correct and complete, then send it again.</p>
+                    <BusinessForm initial={profile} isBrand={isBrand} submitLabel="Send again" onSave={async (data) => { await api.submit({ kind: 'registration', data }); state.reload() }} />
+                  </div>
+                )}
+            </>
+          )
+        }
         return (
           <>
             <header className="profile-head">
@@ -49,7 +69,7 @@ export function DashboardPage() {
                   ))}
                   {offers.map((o) => (
                     <li key={o.id}>
-                      <Picture src={o.vehicle.images[0]} alt="" fallback="No photo yet" />
+                      <Picture src={listingImage(o)} alt="" fallback="No photo yet" />
                       <div>
                         <h3><Link to={`/vehicles/${o.vehicleId}`}>{vehicleName(o.vehicle)}</Link></h3>
                         <p>{conditionLabel[o.condition]}{o.condition === 'used' && ` · ${formatKm(o.mileageKm)}`} · Quantity {o.quantity}</p>
@@ -74,7 +94,7 @@ export function DashboardPage() {
               <Dialog title={`${editing.vehicle || editing.offer ? 'Edit' : 'Add'} ${isBrand ? 'vehicle' : 'listing'}`} onClose={close}>
                 {isBrand
                   ? <VehicleForm brandId={profile.id} initial={editing.vehicle} submitLabel="Submit for approval" onSave={async (data) => { await api.submit({ kind: 'vehicle', targetId: editing.vehicle?.id, data }); done() }} />
-                  : <OfferForm mode={mode} initial={editing.offer} onSave={async (data) => { await api.submit({ kind: 'offer', targetId: editing.offer?.id, data }); done() }} />}
+                  : <OfferForm mode={mode} initial={editing.offer} onSave={async (data, newVehicle) => { await api.submit({ kind: 'offer', targetId: editing.offer?.id, data, newVehicle }); done() }} />}
               </Dialog>
             )}
           </>

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { api, type OfferWithSeller, type VehicleDetail } from '../api'
 import { DealDialog } from '../components/DealDialog'
 import { FavoriteButton } from '../components/FavoriteButton'
+import { ListingDetails } from '../components/listings'
 import { VehicleReviewSection } from '../components/reviews'
 import { MapLink, place, Rating } from '../components/sellers'
 import { Async, Message, Picture, useTitle } from '../components/ui'
@@ -43,6 +44,7 @@ function OfferList({ title, offers, onChat }: { title: string; offers: OfferWith
               <h3><Link to={`/sellers/${o.sellerId}`}>{o.seller.name}</Link></h3>
               <p>{place(o.seller)}</p>
               <p className="offer-links"><Rating seller={o.seller} /><MapLink seller={o.seller} /></p>
+              <ListingDetails offer={o} sellerName={o.seller.name} />
             </div>
             <p className="offer-meta">{conditionLabel[o.condition]}{o.condition === 'used' && `, ${formatKm(o.mileageKm)}`}<br />{o.quantity} available</p>
             <p className="offer-price"><strong>{formatPrice(o.price)}</strong>{o.mode === 'rent' && '/day'}</p>

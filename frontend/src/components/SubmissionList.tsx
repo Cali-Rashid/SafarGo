@@ -8,6 +8,7 @@ import { Message, Status } from './ui'
 export function SubmissionList({ submissions, showBusiness, actions }: {
   submissions: Submission[]; showBusiness?: boolean; actions?: (s: Submission) => ReactNode
 }) {
+  const photos = ({ change: c }: Submission) => (c.kind === 'vehicle' || c.kind === 'offer' ? c.data.images : c.data.logoUrl ? [c.data.logoUrl] : [])
   if (!submissions.length) return <Message title="No submissions yet">Added and edited records are listed here with their approval status.</Message>
   return (
     <>
@@ -18,8 +19,8 @@ export function SubmissionList({ submissions, showBusiness, actions }: {
             <header><h3>{s.title}</h3><Status value={s.status} /></header>
             <p>{showBusiness && `${s.businessName} (${roleLabel[s.businessRole]}), `}{formatDate(s.createdAt)}</p>
             <dl>{s.summary.map((c) => <div key={c.field}><dt>{c.field}</dt><dd>{c.from && <><del>{c.from}</del> </>}{c.to}</dd></div>)}</dl>
-            {s.change.kind === 'vehicle' && s.change.data.images.length > 0 && (
-              <ul className="thumbs">{s.change.data.images.map((src, i) => <li key={i}><img src={src} alt={`Submitted photo ${i + 1}`} /></li>)}</ul>
+            {photos(s).length > 0 && (
+              <ul className="thumbs">{photos(s).map((src, i) => <li key={i}><img src={src} alt={`Submitted photo ${i + 1}`} /></li>)}</ul>
             )}
             {s.status === 'pending' && actions && <div className="row">{actions(s)}</div>}
           </li>
