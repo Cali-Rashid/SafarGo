@@ -10,6 +10,11 @@ interface Session {
   signOut: () => Promise<void>
   /** Runs `action` now if signed in, otherwise after a successful sign-in. */
   withSignIn: (action?: (user: User) => void, reason?: string) => void
+  /** Asks for a sign-in even if one was held, for sessions that have expired. */
+  askToSignIn: (action?: (user: User) => void, reason?: string) => void
+  /** A message about something that failed away from any form. */
+  notice?: string
+  setNotice: (notice?: string) => void
   favorites: Set<string>
   toggleFavorite: (vehicleId: string) => void
   unread: number
@@ -30,6 +35,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [prompt, setPrompt] = useState<{ action?: (user: User) => void; reason?: string } | null>(null)
   const [favorites, setFavorites] = useState(new Set<string>())
   const [unread, setUnread] = useState(0)
+  const [notice, setNotice] = useState<string>()
 
   useEffect(() => {
     api.me().then(setUser, () => setUser(null)).finally(() => setReady(true))
@@ -49,6 +55,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (isCustomer) api.favorites().then((list) => setFavorites(new Set(list.map((v) => v.id))), () => undefined)
   }, [userId, isCustomer, refreshUnread])
 
+  const askToSignIn = useCallback<Session['askToSignIn']>((action, reason) => setPrompt({ action, reason }), [])
   const withSignIn = useCallback<Session['withSignIn']>((action, reason) => {
     if (user) action?.(user)
     else setPrompt({ action, reason })
@@ -65,14 +72,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return next
       })
       apply(saved)
-      api.setFavorite(vehicleId, saved).catch(() => apply(!saved))
+      api.setFavorite(vehicleId, saved).catch(() => {
+        apply(!saved)
+        setNotice('Your favorites could not be updated. Try again.')
+      })
     }, 'Sign in to save vehicles to your favorites.')
   }, [favorites, withSignIn])
 
   const value = useMemo<Session>(() => ({
-    user, ready, setUser, withSignIn, favorites, toggleFavorite, unread, refreshUnread,
-    signOut: async () => { await api.signOut(); setUser(null) },
-  }), [user, ready, withSignIn, favorites, toggleFavorite, unread, refreshUnread])
+    user, ready, setUser, withSignIn, askToSignIn, notice, setNotice, favorites, toggleFavorite, unread, refreshUnread,
+    signOut: async () => {
+      try {
+        await api.signOut()
+        setUser(null)
+      } catch {
+        setNotice('You could not be signed out. Try again.')
+      }
+    },
+  }), [user, ready, withSignIn, askToSignIn, notice, favorites, toggleFavorite, unread, refreshUnread])
 
   return (
     <Context.Provider value={value}>

@@ -1,13 +1,13 @@
 import { MapPin, Star } from 'lucide-react'
 import { Link } from 'react-router'
 import type { Brand, Seller } from '../api'
-import { plural } from '../lib/format'
+import { plural, roleLabel } from '../lib/format'
 import { Picture } from './ui'
 
 const mapUrl = (s: Seller) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.name}, ${s.address}`)}`
 
 export function MapLink({ seller }: { seller: Seller }) {
-  return <a className="map-link" href={mapUrl(seller)} target="_blank" rel="noreferrer" aria-label={`View ${seller.name} on a map`}><MapPin /> View on map</a>
+  return <a className="map-link" href={mapUrl(seller)} target="_blank" rel="noreferrer" ><MapPin /> View on map<span className="sr-only">: {seller.name}</span></a>
 }
 
 export function Rating({ seller: s }: { seller: Pick<Seller, 'rating' | 'reviewCount'> }) {
@@ -23,7 +23,7 @@ export function SellerList({ sellers }: { sellers: Seller[] }) {
       {sellers.map((s) => (
         <li key={s.id}>
           <Picture src={s.logoUrl} alt="" fallback={s.name[0]} className="avatar" />
-          <div><h3><Link to={`/sellers/${s.id}`}>{s.name}</Link></h3><p>{place(s)}</p></div>
+          <div><h3><Link to={`/sellers/${s.id}`}>{s.name}</Link></h3><p>{roleLabel[s.kind]}</p><p>{place(s)}</p></div>
           <Rating seller={s} />
           <MapLink seller={s} />
         </li>

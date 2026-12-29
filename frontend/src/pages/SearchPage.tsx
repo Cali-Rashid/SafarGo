@@ -7,7 +7,7 @@ import { VehicleGrid } from '../components/vehicles'
 import { plural } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
 
-const titles: Record<SearchType, string> = { cars: 'Vehicles', brands: 'Brands', dealerships: 'Dealerships' }
+const titles: Record<SearchType, string> = { cars: 'Vehicles', brands: 'Brands', dealerships: 'Dealerships and rental agencies' }
 
 export function SearchPage() {
   const [params, setParams] = useSearchParams()
@@ -18,7 +18,7 @@ export function SearchPage() {
 
   const state = useAsync(async () => {
     if (type === 'brands') return { type, items: await api.searchBrands(query) } as const
-    if (type === 'dealerships') return { type, items: await api.searchDealerships(query, filters.location) } as const
+    if (type === 'dealerships') return { type, items: await api.searchSellers(query, filters.location) } as const
     return { type, items: await api.searchVehicles(query, filters) } as const
   }, [params.toString()])
 
@@ -32,23 +32,23 @@ export function SearchPage() {
             <FilterFields type={type} value={filters} onChange={(f) => setParams(searchParams(type, query, f), { replace: true, preventScrollReset: true })} />
           </aside>
         )}
-        <section>
+        <section aria-busy={state.loading}>
           <Async state={state}>
             {({ type: shown, items }) => (
               <>
                 <header className="section-head">
                   <div>
                     <h1>{titles[shown]}</h1>
-                    <p className="subtitle" role="status">{plural(items.length, 'result')}{query && ` for “${query}”`}</p>
+                    <p className="subtitle" role="status">{state.loading ? 'Loading…' : plural(items.length, 'result')}{query && ` for “${query}”`}</p>
                   </div>
                 </header>
                 {!items.length ? (
                   <Message title="Nothing matches" action={<button className="btn" onClick={() => setParams({ type })}>Clear search and filters</button>}>
                     Try a shorter search, or remove a filter.
                   </Message>
-                ) : shown === 'cars' ? <VehicleGrid vehicles={items} />
+                ) : shown === 'cars' ? <><h2 className="sr-only">Results</h2><VehicleGrid vehicles={items} /></>
                   : shown === 'brands' ? <BrandGrid brands={items} />
-                  : <SellerList sellers={items} />}
+                  : <><h2 className="sr-only">Results</h2><SellerList sellers={items} /></>}
               </>
             )}
           </Async>

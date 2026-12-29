@@ -26,7 +26,7 @@ export function VehicleForm({ initial, brandId, submitLabel, onSave }: {
   return (
     <Form submitLabel={submitLabel} onSubmit={() => onSave(form)}>
       {!brandId && (
-        <Field label="Brand"><select {...bind('brandId')}><option value="">Choose a brand</option>{options.data?.brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></Field>
+        <Field label="Brand" error={options.error && 'Brands could not be loaded. Close this and try again.'}><select {...bind('brandId')}><option value="">Choose a brand</option>{options.data?.brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></Field>
       )}
       <div className="field-row">
         <Field label="Model"><input {...bind('model')} /></Field>

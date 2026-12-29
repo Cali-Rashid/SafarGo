@@ -93,14 +93,19 @@ export function Form({ onSubmit, submitLabel, success, children, className = '' 
   onSubmit: () => Promise<unknown>; submitLabel: string; success?: string; children: ReactNode; className?: string
 }) {
   const [state, setState] = useState<{ busy?: boolean; error?: string; done?: boolean }>({})
+  const { askToSignIn } = useSession()
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    e.stopPropagation()
     setState({ busy: true })
     try {
       await onSubmit()
       setState({ done: true })
     } catch (err) {
-      setState({ error: (err as Error).message })
+      if (err instanceof ApiError && err.code === 'unauthenticated') {
+        setState({ error: 'Your session has ended. Sign in, then send this again.' })
+        askToSignIn(undefined, 'Your session has ended. What you typed is still here.')
+      } else setState({ error: (err as Error).message })
     }
   }
   return (
@@ -125,12 +130,12 @@ export function Message({ title, children, action }: { title: string; children?:
 
 /** Shows the loading, failed, unauthorised or loaded state of a request. */
 export function Async<T>({ state, children }: { state: AsyncState<T>; children: (data: T) => ReactNode }) {
-  const { withSignIn } = useSession()
+  const { askToSignIn } = useSession()
   const { data, error, reload } = state
   if (error) {
     const code = error instanceof ApiError ? error.code : 'network'
     if (code === 'unauthenticated') {
-      return <Message title="Sign in to see this" action={<button className="btn btn-primary" onClick={() => withSignIn(reload)}>Sign in</button>} />
+      return <Message title="Sign in to see this" action={<button className="btn btn-primary" onClick={() => askToSignIn(reload)}>Sign in</button>} />
     }
     if (code === 'forbidden') return <Message title="You do not have access to this">{error.message}</Message>
     if (code === 'not_found') return <Message title="Not found" action={<Link className="btn" to="/search">Browse vehicles</Link>}>{error.message}</Message>

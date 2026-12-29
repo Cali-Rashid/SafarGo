@@ -27,8 +27,7 @@ function ReviewForm({ seller, onAdded }: { seller: SellerDetail; onAdded: () => 
   )
 }
 
-export function SellerPage() {
-  const { id = '' } = useParams()
+function SellerLoader({ id }: { id: string }) {
   const { user } = useSession()
   const state = useAsync(() => api.seller(id), [id, user?.id])
   useTitle(state.data?.name)
@@ -84,4 +83,9 @@ export function SellerPage() {
       )}
     </Async>
   )
+}
+
+export function SellerPage() {
+  const { id = '' } = useParams()
+  return <SellerLoader key={id} id={id} />
 }

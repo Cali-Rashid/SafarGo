@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, Gauge, Heart } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { VehicleSummary } from '../api'
-import { availabilityLabel, bodyLabel, conditionLabel, formatNumber, formatPrice, vehicleName } from '../lib/format'
+import { availabilityLabel, conditionLabel, formatNumber, formatPrice, vehicleName } from '../lib/format'
 import { useSession } from '../state/session'
 import { Picture } from './ui'
 
@@ -42,13 +42,12 @@ export function VehicleCard({ vehicle: v, variant = 'plain' }: { vehicle: Vehicl
         <FavoriteButton vehicle={v} />
       </header>
       <div className="vehicle-image">
-        {variant === 'large' && <span className="watermark" aria-hidden="true">{v.brand.name}</span>}
+        {variant === 'large' && <span className="watermark" aria-hidden="true" data-text={v.brand.name} />}
         <Picture src={v.images[0]} alt={vehicleName(v)} fallback="No photo yet" />
       </div>
       <ul className="facts">
         <li className="tag">{availabilityLabel(v)}</li>
         {condition && <li>{condition}</li>}
-        <li>{bodyLabel[v.body]}</li>
         <li><Gauge aria-hidden="true" /> {formatNumber(v.horsepower)} hp</li>
       </ul>
       <Prices vehicle={v} />

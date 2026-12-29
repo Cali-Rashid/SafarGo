@@ -1,5 +1,7 @@
 :root {
   --orange: #ff6600;
+  /* Headings: the brand orange, just dark enough to read on white (3.3:1). */
+  --orange-ink: #f06000;
   --orange-warm: #ff8a1f;
   --orange-tint: #fff0de;
   --yellow: #ffc526;
@@ -38,8 +40,8 @@ button:disabled { cursor: not-allowed; }
 a { color: inherit; text-underline-offset: 3px; }
 svg { width: 20px; height: 20px; flex: none; }
 h1, h2, h3 { line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; }
-h1 { font-size: clamp(1.8rem, 1.4rem + 1.6vw, 2.5rem); font-weight: 750; color: var(--orange); letter-spacing: -0.02em; }
-h2 { font-size: clamp(1.35rem, 1.2rem + 0.7vw, 1.7rem); font-weight: 720; color: var(--orange); letter-spacing: -0.015em; }
+h1 { font-size: clamp(1.8rem, 1.4rem + 1.6vw, 2.5rem); font-weight: 750; color: var(--orange-ink); letter-spacing: -0.02em; }
+h2 { font-size: clamp(1.35rem, 1.2rem + 0.7vw, 1.7rem); font-weight: 720; color: var(--orange-ink); letter-spacing: -0.015em; }
 h3 { font-size: 1.1rem; font-weight: 680; }
 :focus-visible { outline: 3px solid var(--black); outline-offset: 2px; }
 main:focus { outline: none; }
@@ -202,6 +204,10 @@ dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .vehicle-image { position: relative; display: grid; place-items: center; min-height: 118px; }
 .vehicle-image img { position: relative; width: 100%; aspect-ratio: 400 / 164; object-fit: contain; }
 .watermark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -62%); font-size: 5.4rem; font-weight: 850; letter-spacing: -0.03em; line-height: 1; white-space: nowrap; color: rgb(0 0 0 / 0.055); pointer-events: none; }
+.watermark::before { content: attr(data-text); }
+.filter-fields .notice { grid-column: 1 / -1; }
+[aria-busy='true'] .vehicle-grid, [aria-busy='true'] .seller-list, [aria-busy='true'] .brand-grid { opacity: 0.5; }
+.toast { position: fixed; inset: auto 16px 16px; z-index: 4; display: flex; align-items: center; gap: 12px; width: fit-content; max-width: calc(100% - 32px); margin-inline: auto; padding: 8px 8px 8px 18px; border-radius: var(--radius); background: var(--black); color: var(--white); }
 .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; font-size: 0.8438rem; }
 .facts li { display: inline-flex; align-items: center; gap: 5px; }
 .facts svg { width: 16px; height: 16px; }
@@ -314,7 +320,8 @@ td.actions { text-align: right; white-space: nowrap; padding-right: 0; }
   .search-bar:has(+ .results-layout) .filter-toggle { display: none; }
 }
 @media (max-width: 720px) {
-  .wide-only, .profile-name { display: none; }
+  .wide-only { display: none; }
+  .profile-name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
   .profile-btn, button.profile-btn { width: 44px; padding: 0; justify-content: center; }
   .site-header { gap: 6px; }
   .site-header.is-home { padding-bottom: 24px; }

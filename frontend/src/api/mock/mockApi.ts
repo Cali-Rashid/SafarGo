@@ -253,10 +253,10 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
       const q = query.trim().toLowerCase()
       return db.brands.filter((b) => b.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name))
     },
-    async searchDealerships(query, location) {
+    async searchSellers(query, location) {
       const q = query.trim().toLowerCase()
       return db.sellers
-        .filter((s) => s.kind === 'dealership' && `${s.name} ${s.address}`.toLowerCase().includes(q) && (!location || s.area === location))
+        .filter((s) => `${s.name} ${s.address}`.toLowerCase().includes(q) && (!location || s.area === location))
         .sort(nearestFirst)
     },
     async vehicle(vehicleId) {

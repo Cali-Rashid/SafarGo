@@ -15,7 +15,7 @@ function Gallery({ vehicle }: { vehicle: VehicleDetail }) {
   return (
     <div className="gallery">
       <div className="gallery-main">
-        <span className="watermark" aria-hidden="true">{vehicle.brand.name}</span>
+        <span className="watermark" aria-hidden="true" data-text={vehicle.brand.name} />
         <Picture src={vehicle.images[index]} alt={`${name}, photo ${index + 1}`} fallback="No photo yet" />
       </div>
       {vehicle.images.length > 1 && (
@@ -29,7 +29,7 @@ function Gallery({ vehicle }: { vehicle: VehicleDetail }) {
   )
 }
 
-function OfferList({ title, offers, onChat }: { title: string; offers: OfferWithSeller[]; onChat: (o: OfferWithSeller) => void }) {
+function OfferList({ title, offers, onChat }: { title: string; offers: OfferWithSeller[]; onChat?: (o: OfferWithSeller) => void }) {
   if (!offers.length) return null
   return (
     <section>
@@ -44,7 +44,7 @@ function OfferList({ title, offers, onChat }: { title: string; offers: OfferWith
             </div>
             <p className="offer-meta">{conditionLabel[o.condition]}{o.condition === 'used' && `, ${formatKm(o.mileageKm)}`}<br />{o.quantity} available</p>
             <p className="offer-price"><strong>{formatPrice(o.price)}</strong>{o.mode === 'rent' && '/day'}</p>
-            <button className="btn" aria-label={`Contact ${o.seller.name} about this vehicle`} onClick={() => onChat(o)}>Contact</button>
+            {onChat && <button className="btn" aria-label={`Contact ${o.seller.name} about this vehicle`} onClick={() => onChat(o)}>Contact</button>}
           </li>
         ))}
       </ul>
@@ -96,8 +96,8 @@ function Detail({ vehicle: v }: { vehicle: VehicleDetail }) {
           </dl>
         </section>
       </div>
-      <OfferList title="Dealerships near you" offers={v.offers.filter((o) => o.mode === 'buy')} onChat={open} />
-      <OfferList title="Rental agencies near you" offers={v.offers.filter((o) => o.mode === 'rent')} onChat={open} />
+      <OfferList title="Dealerships near you" offers={v.offers.filter((o) => o.mode === 'buy')} onChat={mayEnquire ? open : undefined} />
+      <OfferList title="Rental agencies near you" offers={v.offers.filter((o) => o.mode === 'rent')} onChat={mayEnquire ? open : undefined} />
       {v.background && <section className="prose"><h2>About the {v.model}</h2><p>{v.background}</p></section>}
       <Carousel title="Similar models" subtitle={`More from ${v.brand.name}`} vehicles={v.similarModels} />
       <Carousel title="You might also like" subtitle="From other brands" vehicles={v.otherBrands} />
@@ -106,8 +106,13 @@ function Detail({ vehicle: v }: { vehicle: VehicleDetail }) {
   )
 }
 
+function VehicleLoader({ id }: { id: string }) {
+  const state = useAsync(() => api.vehicle(id), [id])
+  return <Async state={state}>{(vehicle) => <Detail vehicle={vehicle} />}</Async>
+}
+
+/** Keyed so that a slow connection never leaves the previous car on screen. */
 export function VehiclePage() {
   const { id = '' } = useParams()
-  const state = useAsync(() => api.vehicle(id), [id])
-  return <Async state={state}>{(vehicle) => <Detail key={vehicle.id} vehicle={vehicle} />}</Async>
+  return <VehicleLoader key={id} id={id} />
 }

@@ -17,7 +17,7 @@ export function useAsync<T>(load: () => Promise<T>, deps: DependencyList): Async
 
   useEffect(() => {
     let active = true
-    setState((s) => ({ ...s, loading: true }))
+    setState((s) => ({ data: s.data, loading: true }))
     load().then(
       (data) => active && setState({ data, loading: false }),
       (error: Error) => active && setState({ error, loading: false }),

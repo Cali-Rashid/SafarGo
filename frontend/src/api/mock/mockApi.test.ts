@@ -48,8 +48,8 @@ describe('search', () => {
   it('combines availability and location', async () => {
     const both = await api.searchVehicles('', { availability: 'both' })
     expect(both.every((v) => v.buyFrom != null && v.rentFrom != null)).toBe(true)
-    const names = await api.searchDealerships('', 'Harbour')
-    expect(names.map((s) => s.id)).toEqual(['harbour-motors'])
+    const names = await api.searchSellers('', 'Harbour')
+    expect(names.map((s) => s.id)).toEqual(['harbour-motors', 'coastline-rentals'])
   })
 })
 

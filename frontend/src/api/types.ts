@@ -255,7 +255,8 @@ export interface Api {
   filterOptions(): Promise<FilterOptions>
   searchVehicles(query: string, filters: Filters): Promise<VehicleSummary[]>
   searchBrands(query: string): Promise<Brand[]>
-  searchDealerships(query: string, location?: string): Promise<Seller[]>
+  /** Dealerships and rental agencies, nearest first. */
+  searchSellers(query: string, location?: string): Promise<Seller[]>
   vehicle(id: string): Promise<VehicleDetail>
   brand(id: string, sort: BrandSort): Promise<{ brand: Brand; vehicles: VehicleSummary[] }>
   seller(id: string): Promise<SellerDetail>

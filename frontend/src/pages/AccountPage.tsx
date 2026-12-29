@@ -60,6 +60,7 @@ function EnquiriesTab() {
         ? (
           <>
             <p className="lead">Sellers you contacted on WhatsApp. SafarGo does not see what you agree with them, so check the chat for the latest.</p>
+            <h2 className="sr-only">Enquiries</h2>
             <ul className="model-list">{list.map((e) => <EnquiryRow key={e.id} enquiry={e} />)}</ul>
           </>
         )
@@ -73,7 +74,7 @@ function RecommendationsTab() {
   return (
     <Async state={state}>
       {({ basedOn, vehicles }) => vehicles.length
-        ? <><p className="lead">Based on your searches: {basedOn.join(', ')}</p><VehicleGrid vehicles={vehicles} /></>
+        ? <><p className="lead">Based on your searches: {basedOn.join(', ')}</p><h2 className="sr-only">Recommended vehicles</h2><VehicleGrid vehicles={vehicles} /></>
         : <Message title="No recommendations yet" action={browse}>Search for a car and matching vehicles will appear here.</Message>}
     </Async>
   )
@@ -86,7 +87,7 @@ function FavoritesTab() {
     <Async state={state}>
       {(list) => {
         const saved = list.filter((v) => favorites.has(v.id))
-        return saved.length ? <VehicleGrid vehicles={saved} /> : <Message title="No favorites yet" action={browse}>Use the heart on any vehicle to save it.</Message>
+        return saved.length ? <><h2 className="sr-only">Saved vehicles</h2><VehicleGrid vehicles={saved} /></> : <Message title="No favorites yet" action={browse}>Use the heart on any vehicle to save it.</Message>
       }}
     </Async>
   )

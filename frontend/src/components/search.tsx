@@ -25,7 +25,7 @@ export function searchParams(type: SearchType, query: string, filters: Filters) 
 }
 
 export function FilterFields({ type, value, onChange }: { type: SearchType; value: Filters; onChange: (filters: Filters) => void }) {
-  const { data } = useAsync(() => api.filterOptions(), [])
+  const { data, error, reload } = useAsync(() => api.filterOptions(), [])
   const set = (patch: Filters) => onChange({ ...value, ...patch })
   const text = (key: (typeof TEXT)[number], reset?: Filters) => ({
     value: value[key] ?? '',
@@ -41,12 +41,16 @@ export function FilterFields({ type, value, onChange }: { type: SearchType; valu
       <select {...text('location')}><option value="">Anywhere</option>{data?.locations.map((l) => <option key={l}>{l}</option>)}</select>
     </Field>
   )
-  if (type === 'dealerships') return <div className="filter-fields">{location}</div>
+  const failed = error && (
+    <p className="notice notice-error" role="alert">Brands and locations could not be loaded. <button type="button" className="link-btn" onClick={reload}>Try again</button></p>
+  )
+  if (type === 'dealerships') return <div className="filter-fields">{failed}{location}</div>
 
   const perDay = value.availability === 'rent' ? ' per day' : ''
   const models = data?.brands.find((b) => b.id === value.brand)?.models ?? []
   return (
     <div className="filter-fields">
+      {failed}
       <Field label="Availability">
         <select {...text('availability', { minPrice: undefined, maxPrice: undefined })}>
           <option value="">Any</option><option value="buy">To buy</option><option value="rent">To rent</option><option value="both">Both</option>
@@ -76,7 +80,7 @@ const categories = [{ id: 'cars', label: 'Cars' }, { id: 'brands', label: 'Brand
 const prompts: Record<SearchType, [label: string, placeholder: string]> = {
   cars: ['Find a car', 'Model, brand or type'],
   brands: ['Find a brand', 'Brand name'],
-  dealerships: ['Find a dealership', 'Dealership name or street'],
+  dealerships: ['Find a dealership or rental agency', 'Business name or street'],
 }
 
 /** Category, query and filters are drafts here; `onSearch` receives all three. */

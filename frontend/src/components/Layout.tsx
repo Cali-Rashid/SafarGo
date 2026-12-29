@@ -22,7 +22,7 @@ function Sidebar({ onClose }: { onClose: () => void }) {
     { to: '/', label: 'Home', icon: House },
     { to: '/search', label: 'Search vehicles', icon: Search },
     { to: '/search?type=brands', label: 'Brands', icon: CarFront },
-    { to: '/search?type=dealerships', label: 'Dealerships', icon: Store },
+    { to: '/search?type=dealerships', label: 'Dealerships and agencies', icon: Store },
     ...(user?.role === 'customer' ? [
       { to: '/account?tab=favorites', label: 'Favorites', icon: Heart },
       { to: '/account?tab=enquiries', label: 'My enquiries', icon: MessageCircle },
@@ -50,14 +50,14 @@ function Sidebar({ onClose }: { onClose: () => void }) {
 }
 
 export function Layout() {
-  const { user, ready, withSignIn, unread } = useSession()
+  const { user, ready, withSignIn, unread, notice, setNotice } = useSession()
   const [menuOpen, setMenuOpen] = useState(false)
   const isHome = useLocation().pathname === '/'
 
   return (
     <>
       <a className="skip-link" href="#main">Skip to content</a>
-      {usingSampleData && <p className="sample-bar">Preview with sample vehicles, sellers and prices. Nothing here is a real offer.</p>}
+      {usingSampleData && <aside className="sample-bar" aria-label="About this preview">Preview with sample vehicles, sellers and prices. Nothing here is a real offer.</aside>}
       <header className={`site-header ${isHome ? 'is-home' : ''}`}>
         <button className="icon-btn" onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-haspopup="dialog"><Menu /></button>
         <Link to="/" className="logo"><img src={logo} alt="SafarGo home" width="1040" height="201" /></Link>
@@ -74,12 +74,12 @@ export function Layout() {
             </Link>
           )}
           {user ? (
-            <Link className="profile-btn" to={homeFor(user)} aria-label={`Your profile, ${user.name}`}>
+            <Link className="profile-btn" to={homeFor(user)} >
               <Picture src={user.avatarUrl} alt="" fallback={user.name[0]} className="avatar" />
-              <span className="profile-name">{user.name}</span>
+              <span className="profile-name">{user.name}</span><span className="sr-only">, your profile</span>
             </Link>
           ) : (
-            <button className="profile-btn" disabled={!ready} onClick={() => withSignIn()} aria-label="Sign in"><CircleUserRound /><span className="profile-name">Sign in</span></button>
+            <button className="profile-btn" disabled={!ready} onClick={() => withSignIn()}><CircleUserRound /><span className="profile-name">Sign in</span></button>
           )}
         </div>
       </header>
@@ -87,9 +87,10 @@ export function Layout() {
       <footer className="site-footer">
         <p>SafarGo introduces you to the seller. Price, payment and handover are agreed directly between you.</p>
         <nav aria-label="Footer">
-          <Link to="/search">Vehicles</Link><Link to="/search?type=brands">Brands</Link><Link to="/search?type=dealerships">Dealerships</Link>
+          <Link to="/search">Vehicles</Link><Link to="/search?type=brands">Brands</Link><Link to="/search?type=dealerships">Dealerships and agencies</Link>
         </nav>
       </footer>
+      {notice && <div className="toast" role="alert"><p>{notice}</p><button className="icon-btn" onClick={() => setNotice(undefined)} aria-label="Dismiss"><X /></button></div>}
       {menuOpen && <Sidebar onClose={() => setMenuOpen(false)} />}
       <ScrollRestoration />
     </>
