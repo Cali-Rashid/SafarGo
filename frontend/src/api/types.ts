@@ -37,7 +37,7 @@ export interface Seller {
   area: string
   address: string
   phone: string
-  /** Full international number. The only contact channel for closing a deal. */
+  /** Full international number, used for questions and other enquiries. */
   whatsapp: string
   distanceKm?: number
   rating?: number
@@ -182,7 +182,7 @@ export interface VehicleReviewInput {
 export interface VehicleReview extends Review {
   authorId: string
   avatarUrl?: string
-  /** Every published review is backed by a confirmed off-platform purchase claim. */
+  /** Every published review is backed by a SafarGo order or confirmed offline sale. */
   verifiedBuyer: true
 }
 
@@ -212,6 +212,20 @@ export interface SaleClaim {
   createdAt: string
   customerRespondedAt?: string
   adminResolvedAt?: string
+}
+
+/** A locally simulated checkout record. It never contains payment credentials. */
+export interface Purchase {
+  id: string
+  customerId: string
+  offerId: string
+  vehicleId: string
+  sellerId: string
+  vehicle: VehicleSummary
+  seller: Seller
+  amount: number
+  createdAt: string
+  status: 'demo_paid'
 }
 
 export interface SellerDetail extends Seller {
@@ -349,6 +363,9 @@ export interface Api {
   recommendations(): Promise<Recommendations>
   enquiries(): Promise<Enquiry[]>
   createEnquiry(input: EnquiryInput): Promise<void>
+  purchases(): Promise<Purchase[]>
+  /** Completes the demo checkout without accepting or storing card credentials. */
+  createDemoPurchase(offerId: string): Promise<Purchase>
   saleClaims(): Promise<SaleClaim[]>
   confirmSaleClaim(id: string, purchased: boolean): Promise<void>
   notifications(): Promise<Notification[]>
