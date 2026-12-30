@@ -1,0 +1,115 @@
+/* Hallmark · v2.0.0 · theme: SafarGo existing · genre: modern-minimal · shape: app screens
+ * critique: Keep orange for the action and warm paper for the welcome surface; let state changes carry motion.
+ * answered: Auth and profile screens use the existing theme; reduced motion removes entrance movement.
+ */
+:root {
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+html, body { overflow-x: clip; }
+
+/* Sign in and registration */
+.auth-dialog { width: min(880px, calc(100% - 24px)); border-radius: var(--radius-l); }
+.auth-dialog .dialog-body { grid-template-columns: minmax(210px, 0.72fr) minmax(0, 1.28fr); gap: 0; padding: 0; }
+.auth-dialog .dialog-head { grid-column: 1 / -1; padding: 20px 22px 10px; }
+.auth-dialog .dialog-head h2 { color: var(--black); }
+.auth-welcome { display: grid; align-content: space-between; gap: 22px; min-width: 0; padding: 26px; background: var(--orange-tint); }
+.auth-symbol { display: grid; place-items: center; width: 54px; height: 54px; border-radius: var(--radius); background: var(--orange); color: var(--black); }
+.auth-symbol svg { width: 28px; height: 28px; }
+.auth-welcome strong { display: block; font-size: 1.4rem; }
+.auth-welcome > div > p { margin-top: 4px; color: var(--ink-soft); }
+.auth-promise { display: flex; align-items: flex-start; gap: 10px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--ink-soft); font-size: 0.9375rem; }
+.auth-promise svg { width: 19px; height: 19px; color: var(--orange-ink); }
+.auth-content { display: grid; align-content: start; gap: 16px; min-width: 0; padding: 18px 26px 26px; animation: screen-arrive var(--dur-long) var(--ease-out) both; }
+.auth-reason { margin-bottom: 2px; font-size: 0.9375rem; }
+.auth-form { gap: 14px; }
+.auth-form > .btn { justify-self: stretch; min-height: 48px; }
+.auth-form .account-types { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.auth-form .account-types label { min-height: 72px; transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.auth-form .account-types label:has(:checked) { transform: translateY(-1px); }
+.auth-form .field input { outline: 3px solid transparent; outline-offset: -3px; transition: background-color var(--dur-short) var(--ease-out); }
+.auth-form .field input:hover { background: var(--grey-light); }
+.auth-form .field input:focus-visible { outline-color: var(--orange-ink); }
+.auth-dialog .sample-accounts { background: var(--grey-light); }
+.sample-account-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.auth-dialog .btn { transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.auth-dialog .btn:hover:not(:disabled) { transform: translateY(-1px); }
+.auth-dialog .btn:active:not(:disabled) { transform: translateY(1px); }
+
+/* Account overview and sale confirmation */
+.account-screen { display: grid; gap: 22px; min-width: 0; }
+.account-masthead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 20px; padding: 24px; border-radius: var(--radius); background: var(--grey-light); animation: screen-arrive var(--dur-long) var(--ease-out) both; }
+.account-avatar { width: 88px; height: 88px; border: 3px solid var(--white); font-size: 2rem; }
+.account-identity { min-width: 0; }
+.account-identity h1 { overflow-wrap: break-word; min-width: 0; }
+.account-identity > p { margin-top: 5px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.account-identity dl { display: flex; flex-wrap: wrap; gap: 12px 28px; margin-top: 15px; }
+.account-identity dl > div { min-width: 0; }
+.account-identity dt { color: var(--ink-soft); font-size: 0.8125rem; }
+.account-identity dd { font-weight: 600; overflow-wrap: anywhere; }
+.account-screen .tabs { margin-bottom: 4px; }
+.account-screen .tabs a { transition: color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
+.account-screen > section { min-width: 0; }
+.sale-list { display: grid; min-width: 0; border-top: 1px solid var(--line); }
+.sale-list > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; min-width: 0; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.sale-list > .sale-enquiry-row { grid-template-columns: minmax(0, 1fr) minmax(170px, 220px) auto; }
+.sale-date-field { display: grid; gap: 5px; color: var(--ink-soft); font-size: 0.875rem; font-weight: 600; }
+.sale-date-field input { min-height: 42px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--white); }
+.sale-date-field input:focus-visible { outline: 3px solid var(--orange-ink); outline-offset: 2px; }
+.sale-list h3 { overflow-wrap: break-word; min-width: 0; }
+.sale-list p { margin-top: 4px; color: var(--ink-soft); }
+.sale-list .btn { min-height: 42px; }
+.purchase-row { grid-template-columns: auto minmax(0, 1fr) auto !important; }
+.purchase-symbol { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--yellow-tint); color: var(--yellow-ink); }
+.purchase-symbol svg { width: 22px; height: 22px; }
+.purchase-verified .purchase-symbol { background: var(--orange-tint); color: var(--orange-ink); }
+.purchase-copy { min-width: 0; }
+.purchase-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.purchase-actions { justify-content: flex-end; }
+.purchase-actions .link-btn { min-height: 42px; }
+.account-screen .btn { transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.account-screen .btn:hover:not(:disabled) { transform: translateY(-1px); }
+.account-screen .btn:active:not(:disabled) { transform: translateY(1px); }
+.settings-panel { max-width: 760px; }
+.settings-panel > * + * { margin-top: 14px; }
+.settings-panel .form { margin-top: 20px; }
+.settings-account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; max-width: 760px; padding-top: 18px; border-top: 1px solid var(--line); }
+.settings-account p { margin-top: 4px; color: var(--ink-soft); overflow-wrap: anywhere; }
+
+@keyframes screen-arrive {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 640px) {
+  .auth-dialog { max-height: calc(100dvh - 16px); }
+  .auth-dialog .dialog-body { grid-template-columns: minmax(0, 1fr); }
+  .auth-dialog .dialog-head { padding: 16px 18px 8px; }
+  .auth-welcome { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 14px 18px; }
+  .auth-symbol { width: 44px; height: 44px; }
+  .auth-promise { grid-column: 1 / -1; padding-top: 10px; }
+  .auth-content { padding: 16px 18px 20px; }
+  .auth-form .account-types { grid-template-columns: minmax(0, 1fr); }
+  .auth-form .account-types label { min-height: 56px; }
+  .account-masthead { grid-template-columns: auto minmax(0, 1fr); gap: 14px; padding: 18px; }
+  .account-masthead > .btn { grid-column: 1 / -1; justify-self: start; }
+  .account-avatar { width: 64px; height: 64px; font-size: 1.5rem; }
+  .account-identity dl { display: grid; gap: 8px; }
+  .sale-list > li, .sale-list > .sale-enquiry-row { grid-template-columns: minmax(0, 1fr); }
+  .purchase-row { grid-template-columns: auto minmax(0, 1fr) !important; }
+  .purchase-row > .btn, .purchase-row > .purchase-actions { grid-column: 1 / -1; justify-self: start; }
+  .purchase-actions { justify-content: flex-start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-content, .account-masthead { animation: none; }
+  .auth-form .account-types label, .auth-form .field input, .auth-dialog .btn,
+  .account-screen .tabs a, .account-screen .btn { transition: none; }
+  .auth-form .account-types label:has(:checked), .auth-dialog .btn:hover:not(:disabled),
+  .account-screen .btn:hover:not(:disabled), .auth-dialog .btn:active:not(:disabled),
+  .account-screen .btn:active:not(:disabled) { transform: none; }
+}
