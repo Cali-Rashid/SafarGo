@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
-import { api, type Enquiry } from '../api'
+import { BadgeCheck, CircleAlert } from 'lucide-react'
+import { api, type Enquiry, type SaleClaim } from '../api'
 import { BrandGrid, SellerList } from '../components/sellers'
 import { Async, Message, Picture, Tabs, useTab, useTitle } from '../components/ui'
 import { VehicleGrid } from '../components/vehicles'
@@ -11,7 +13,7 @@ import { useSession } from '../state/session'
 
 const tabs = [
   { id: 'history', label: 'History' }, { id: 'enquiries', label: 'My enquiries' },
-  { id: 'recommendations', label: 'Recommendations' }, { id: 'favorites', label: 'Favorites' },
+  { id: 'purchases', label: 'Purchases' }, { id: 'recommendations', label: 'Recommendations' }, { id: 'favorites', label: 'Favorites' },
 ] as const
 
 const browse = <Link className="btn btn-primary" to="/search">Browse vehicles</Link>
@@ -69,6 +71,55 @@ function EnquiriesTab() {
   )
 }
 
+function PurchaseClaimRow({ claim, onChanged }: { claim: SaleClaim; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  const respond = async (purchased: boolean) => {
+    setBusy(true)
+    try { await api.confirmSaleClaim(claim.id, purchased); setError(undefined); onChanged() }
+    catch (e) { setError((e as Error).message) }
+    finally { setBusy(false) }
+  }
+  const status = {
+    awaiting_customer: 'Needs your confirmation', verified: 'Verified purchase', disputed: 'Under review', rejected: 'Not verified',
+  }[claim.status]
+  return (
+    <li className={`purchase-row purchase-${claim.status}`}>
+      <div className="purchase-symbol" aria-hidden="true">
+        {claim.status === 'disputed' || claim.status === 'rejected' ? <CircleAlert /> : <BadgeCheck />}
+      </div>
+      <div className="purchase-copy">
+        <div className="purchase-title"><h3>{claim.vehicleName}</h3><span className={`status ${claim.status === 'verified' ? 'status-approved' : claim.status === 'disputed' || claim.status === 'rejected' ? 'status-rejected' : 'status-pending'}`}>{status}</span></div>
+        <p>{claim.sellerName} reported a completed sale on {formatDate(claim.saleDate)}.</p>
+        {claim.status === 'awaiting_customer' && <p className="fine-print">Confirm only if you completed this purchase. This is not a payment record.</p>}
+        {claim.status === 'verified' && <p className="fine-print">You and the dealership confirmed the offline sale. SafarGo did not process or verify payment.</p>}
+        {(claim.status === 'disputed' || claim.status === 'rejected') && <p className="fine-print">This claim does not grant review access.</p>}
+        {error && <p className="notice notice-error" role="alert">{error}</p>}
+      </div>
+      {claim.status === 'awaiting_customer' ? (
+        <div className="row purchase-actions">
+          <button className="btn btn-primary" disabled={busy} onClick={() => respond(true)}>Confirm purchase</button>
+          <button className="link-btn" disabled={busy} onClick={() => respond(false)}>Report an issue</button>
+        </div>
+      ) : claim.status === 'verified' ? <Link className="btn" to={`/vehicles/${claim.vehicleId}`}>Review car</Link> : null}
+    </li>
+  )
+}
+
+function PurchasesTab() {
+  const state = useAsync(() => api.saleClaims(), [])
+  return (
+    <Async state={state}>
+      {(claims) => claims.length ? (
+        <section className="purchase-section">
+          <header className="section-head"><div><h2>Purchase confirmations</h2><p className="lead">Only a confirmed offline purchase unlocks a verified-buyer review.</p></div></header>
+          <ul className="sale-list">{claims.map((claim) => <PurchaseClaimRow key={claim.id} claim={claim} onChanged={state.reload} />)}</ul>
+        </section>
+      ) : <Message title="No purchase confirmations">A dealership can report a completed sale after a WhatsApp enquiry. Confirm it here before reviewing the car.</Message>}
+    </Async>
+  )
+}
+
 function RecommendationsTab() {
   const state = useAsync(() => api.recommendations(), [])
   return (
@@ -109,17 +160,18 @@ export function AccountPage() {
   const tab = useTab(tabs)
   useTitle('Your profile')
   return (
-    <>
-      <header className="profile-head">
-        <Picture src={user.avatarUrl} alt="" fallback={user.name[0]} className="avatar" />
-        <div><h1>{user.name}</h1><p>{user.address || 'No address added'}</p><p>{user.phone || 'No phone number added'}</p></div>
+    <div className="account-screen">
+      <header className="account-masthead">
+        <Picture src={user.avatarUrl} alt="" fallback={user.name[0]} className="avatar account-avatar" />
+        <div className="account-identity"><h1>{user.name}</h1><p>{user.email}</p><dl><div><dt>Phone</dt><dd>{user.phone || 'Add a phone number'}</dd></div><div><dt>Address</dt><dd>{user.address || 'Add an address'}</dd></div></dl></div>
         <Link className="btn" to="/settings">Edit profile</Link>
       </header>
       <Tabs tabs={tabs} active={tab} label="Profile sections" />
       {tab === 'history' && <HistoryTab />}
       {tab === 'enquiries' && <EnquiriesTab />}
+      {tab === 'purchases' && <PurchasesTab />}
       {tab === 'recommendations' && <RecommendationsTab />}
       {tab === 'favorites' && <FavoritesTab />}
-    </>
+    </div>
   )
 }
