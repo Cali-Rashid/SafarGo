@@ -2,6 +2,7 @@ import { CarFront, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, sampleAccounts, usingSampleData, type SignUpRole, type User } from '../api'
+import { carArt } from '../api/mock/carArt'
 import { roleLabel } from '../lib/format'
 import { WhatsappField } from './editors'
 import { Dialog, Field, Form, Segmented } from './ui'
@@ -14,6 +15,7 @@ const accountTypes: { role: SignUpRole; text: string }[] = [
   { role: 'agency', text: 'Rent out cars' },
   { role: 'brand', text: 'Manage a car brand' },
 ]
+const authArtwork = carArt('coupe', '#ff6600')
 
 export function AuthDialog({ reason, onClose, onSignedIn }: {
   reason?: string; onClose: () => void; onSignedIn: (user: User) => void
@@ -43,13 +45,15 @@ export function AuthDialog({ reason, onClose, onSignedIn }: {
   return (
     <Dialog title={mode === 'in' ? 'Welcome back' : 'Join SafarGo'} onClose={onClose} className="auth-dialog">
       <aside className="auth-welcome" aria-label="About SafarGo">
-        <span className="auth-symbol"><CarFront aria-hidden="true" /></span>
-        <div><strong>SafarGo</strong><p>Find the car. Meet the seller.</p></div>
-        <p className="auth-promise"><ShieldCheck aria-hidden="true" /> Your account keeps your enquiries and saved cars together.</p>
+        <div className="auth-brandline"><span className="auth-symbol"><CarFront aria-hidden="true" /></span><strong>SafarGo</strong></div>
+        <div className="auth-story"><h3>Find the one that feels like yours.</h3><p>A more considered way to discover, compare and buy your next car.</p></div>
+        <div className="auth-art-wrap"><img src={authArtwork} alt="" /><span>Your next drive.</span></div>
+        <p className="auth-promise"><ShieldCheck aria-hidden="true" /> Your profile, saved cars and orders stay together.</p>
       </aside>
       <div className="auth-content" key={mode}>
         {reason && <p className="lead auth-reason">{reason}</p>}
         <Segmented label="Sign in or create an account" options={modes} value={mode} onChange={setMode} />
+        <div className="auth-form-heading"><h3>{mode === 'in' ? 'Welcome back.' : 'Join SafarGo.'}</h3><p>{mode === 'in' ? 'Pick up where your search left off.' : 'Create an account to save cars and place an order.'}</p></div>
         <Form
           key={mode} className="auth-form" submitLabel={mode === 'in' ? 'Sign in' : 'Create account'}
           onSubmit={mode === 'in' ? async () => onSignedIn(await api.signIn(form.email, form.password)) : register}
