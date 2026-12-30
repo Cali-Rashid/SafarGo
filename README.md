@@ -1,8 +1,9 @@
 # SafarGo
 
-SafarGo is a vehicle marketplace demo. Buyers can browse and contact dealerships
-through WhatsApp. WhatsApp is an enquiry channel; purchases and payments are not
-processed by the app. Vehicle and dealership reviews require a verified sale.
+SafarGo is a vehicle marketplace demo. Buyers can browse dealership offers and
+complete a simulated in-app checkout. WhatsApp remains available for rental and
+seller enquiries; it is not the purchase flow. The sample checkout uses fake
+payment details, makes no real charge, and does not store card credentials.
 
 ## Run the app
 
@@ -27,9 +28,15 @@ Demo accounts share the password `safargo-dev-only`:
 | Rental agency | `agency@example.com` |
 | Admin | `admin@example.com` |
 
-The frontend currently uses its local sample API, so UI interactions and seeded
-frontend examples are independent from the PostgreSQL-backed API. The Docker API
-implements authentication, enquiries, sale verification, and verified reviews.
+To try checkout, sign in as the customer, open any car with a Buy offer, choose
+a dealership, and continue to checkout. Use the sample card values shown on the
+page. A placed demo order appears in Account → Purchases and unlocks review
+eligibility; it does not move money or save card details.
+
+The frontend currently uses its local sample API, so UI interactions and sample
+orders are independent from the PostgreSQL-backed API. The Docker API implements
+authentication, enquiries, offline sale verification, and verified reviews; it
+does not connect to a payment provider.
 
 To stop the services, press `Ctrl+C` or run `docker compose down`. The database
 volume remains. To remove the local database and all its data, run
