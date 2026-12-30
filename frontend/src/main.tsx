@@ -9,6 +9,7 @@ import { Message } from './components/ui'
 import { AccountPage } from './pages/AccountPage'
 import { AdminPage } from './pages/AdminPage'
 import { BrandPage } from './pages/BrandPage'
+import { CheckoutPage } from './pages/CheckoutPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { Home } from './pages/Home'
 import { NotificationsPage } from './pages/NotificationsPage'
@@ -36,6 +37,7 @@ const router = createBrowserRouter([
       { index: true, element: <Home /> },
       { path: 'search', element: <SearchPage /> },
       { path: 'vehicles/:id', element: <VehiclePage /> },
+      { path: 'checkout/:vehicleId/:offerId', element: <Restricted roles={['customer']}><CheckoutPage /></Restricted> },
       { path: 'brands/:id', element: <BrandPage /> },
       { path: 'sellers/:id', element: <SellerPage /> },
       { path: 'account', element: <Restricted roles={['customer']}><AccountPage /></Restricted> },
