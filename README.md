@@ -1,48 +1,35 @@
 # SafarGo
 
-SafarGo is a vehicle marketplace demo. Buyers can browse dealership offers and
-complete a simulated in-app checkout. WhatsApp remains available for rental and
-seller enquiries; it is not the purchase flow. The sample checkout uses fake
-payment details, makes no real charge, and does not store card credentials.
+A car marketplace that connects customers with brands, dealerships and rental
+agencies. Customers find a vehicle on SafarGo, then agree price, payment and
+handover with the seller on WhatsApp.
 
-## Run the app
+This repository holds the frontend. It runs on sample data in the browser; the
+backend is built separately (see "For the backend developer" in docs/APP.md).
 
-Install Docker Desktop, then run from the repository root:
+## Run it
+
+Requires Node.js 22 or newer.
 
 ```sh
-docker compose up --build
+cd frontend
+npm install
+npm run dev      # development server
+npm test         # automated tests
+npm run build    # type check and production build
 ```
 
-Open the frontend at [http://localhost:5173](http://localhost:5173). The API is
-available at [http://localhost:3001](http://localhost:3001), with its health
-check at `/health`. PostgreSQL is available on port 5432. The Compose stack
-creates a persistent `safargo-postgres` volume and seeds demo accounts.
+Set `VITE_CURRENCY` (for example in `frontend/.env.local`) to an ISO currency
+code to change how prices are displayed. The default is `USD`.
 
-Demo accounts share the password `safargo-dev-only`:
+## Sample accounts
 
-| Role | Email |
-| --- | --- |
-| Customer | `customer@example.com` |
-| Dealership | `dealer@example.com` |
-| Brand | `brand@example.com` |
-| Rental agency | `agency@example.com` |
-| Admin | `admin@example.com` |
+The sign-in popup has a button for each role: customer, brand, dealership,
+rental agency and admin. Passwords are neither checked nor stored. Changes are
+kept in the browser's local storage; clear the site data to start again.
 
-To try checkout, sign in as the customer, open any car with a Buy offer, choose
-a dealership, and continue to checkout. Use the sample card values shown on the
-page. A placed demo order appears in Account → Purchases and unlocks review
-eligibility; it does not move money or save card details.
+## Documentation
 
-The frontend currently uses its local sample API, so UI interactions and sample
-orders are independent from the PostgreSQL-backed API. The Docker API implements
-authentication, enquiries, offline sale verification, and verified reviews; it
-does not connect to a payment provider.
-
-To stop the services, press `Ctrl+C` or run `docker compose down`. The database
-volume remains. To remove the local database and all its data, run
-`docker compose down -v`.
-
-## Configuration
-
-Copy `.env.example` to `.env` to override local ports and demo settings. The
-default secrets and passwords are for local development only.
+- [docs/APP.md](docs/APP.md): requirements, architecture and decisions
+- [docs/PROGRESS.md](docs/PROGRESS.md): current state and next steps
+- [Agent_PlayBook_2.0.md](Agent_PlayBook_2.0.md): how work is done here
