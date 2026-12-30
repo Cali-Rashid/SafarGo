@@ -83,7 +83,7 @@ function Loaded({ vehicleId, name, data, reload }: { vehicleId: string; name: st
       </header>
       {reviews.length
         ? <ul className="review-grid">{preview.map((r) => <ReviewCard key={r.id} review={r} max={ratingMax} />)}</ul>
-        : <p>{data.canReview ? `Your confirmed purchase makes you eligible to review the ${name}.` : `Only verified buyers can review the ${name}. Confirm a completed sale in your profile after the dealership reports it.`}</p>}
+        : <p>{data.canReview ? `Your confirmed purchase makes you eligible to review the ${name}.` : `Only verified buyers can review the ${name}. Complete checkout on SafarGo or confirm an offline sale reported by the dealership.`}</p>}
       {hasMore && <button className="btn" onClick={() => setOpen('all')}>See all {plural(reviews.length, 'review')}</button>}
       {open === 'all' && (
         <Dialog title={`${name} reviews`} onClose={() => setOpen(null)}>
