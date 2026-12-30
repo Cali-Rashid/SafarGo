@@ -1,0 +1,223 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CUSTOMER
+  BRAND
+  DEALERSHIP
+  AGENCY
+  ADMIN
+}
+
+enum BusinessKind {
+  BRAND
+  DEALERSHIP
+  AGENCY
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum DealMode {
+  BUY
+  RENT
+}
+
+enum SaleClaimStatus {
+  AWAITING_CUSTOMER
+  DISPUTED
+  VERIFIED
+  REJECTED
+}
+
+model User {
+  id             String          @id @default(cuid())
+  name           String
+  email          String          @unique
+  passwordHash   String
+  role           Role            @default(CUSTOMER)
+  phone          String          @default("")
+  address        String          @default("")
+  avatarUrl      String?
+  banned         Boolean         @default(false)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  business       Business?
+  sessions       Session[]
+  enquiries      Enquiry[]       @relation("CustomerEnquiries")
+  saleClaims     SaleClaim[]     @relation("BuyerSaleClaims")
+  vehicleReviews VehicleReview[]
+  sellerReviews  SellerReview[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+model Business {
+  id             String         @id @default(cuid())
+  kind           BusinessKind
+  approval       ApprovalStatus @default(PENDING)
+  name           String
+  logoUrl        String?
+  about          String         @default("")
+  address        String         @default("")
+  area           String         @default("")
+  phone          String         @default("")
+  whatsapp       String         @default("")
+  ownerId        String         @unique
+  owner          User           @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  brandedVehicles Vehicle[]     @relation("BrandVehicles")
+  offers         Offer[]
+  saleClaims     SaleClaim[]
+  sellerReviews  SellerReview[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([kind, approval])
+}
+
+model Vehicle {
+  id           String          @id @default(cuid())
+  brandId      String
+  brand        Business        @relation("BrandVehicles", fields: [brandId], references: [id], onDelete: Restrict)
+  model        String
+  year         Int
+  body         String
+  transmission String
+  fuel         String
+  engine       String
+  horsepower   Int             @default(0)
+  background   String          @default("")
+  imageUrls    String[]        @default([])
+  offers       Offer[]
+  saleClaims   SaleClaim[]
+  reviews      VehicleReview[]
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@index([brandId, model, year])
+}
+
+model Offer {
+  id          String      @id @default(cuid())
+  vehicleId   String
+  vehicle     Vehicle     @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  sellerId    String
+  seller      Business    @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+  mode        DealMode
+  condition   String
+  price       Decimal     @db.Decimal(12, 2)
+  mileageKm   Int         @default(0)
+  quantity    Int         @default(1)
+  available   Boolean     @default(true)
+  imageUrls   String[]    @default([])
+  description String      @default("")
+  enquiries   Enquiry[]
+  saleClaims  SaleClaim[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([sellerId, mode, available])
+  @@index([vehicleId, mode, available])
+}
+
+model Enquiry {
+  id        String     @id @default(cuid())
+  customerId String
+  customer  User       @relation("CustomerEnquiries", fields: [customerId], references: [id], onDelete: Restrict)
+  offerId   String
+  offer     Offer      @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  startDate DateTime?  @db.Date
+  days      Int?
+  saleClaim SaleClaim?
+  createdAt DateTime   @default(now())
+
+  @@index([customerId, createdAt])
+  @@index([offerId, createdAt])
+}
+
+model SaleClaim {
+  id                   String          @id @default(cuid())
+  enquiryId            String          @unique
+  enquiry              Enquiry         @relation(fields: [enquiryId], references: [id], onDelete: Restrict)
+  customerId           String
+  customer             User            @relation("BuyerSaleClaims", fields: [customerId], references: [id], onDelete: Restrict)
+  sellerId             String
+  seller               Business        @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+  offerId              String
+  offer                Offer           @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  vehicleId            String
+  vehicle              Vehicle         @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  saleDate             DateTime        @db.Date
+  status               SaleClaimStatus @default(AWAITING_CUSTOMER)
+  dealerAttestedAt     DateTime        @default(now())
+  customerRespondedAt  DateTime?
+  adminResolvedAt      DateTime?
+  vehicleReview        VehicleReview?
+  sellerReview         SellerReview?
+  createdAt            DateTime        @default(now())
+
+  @@index([customerId, status])
+  @@index([sellerId, status])
+}
+
+model VehicleReview {
+  id            String     @id @default(cuid())
+  customerId    String
+  customer      User       @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  vehicleId     String
+  vehicle       Vehicle    @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  saleClaimId   String     @unique
+  saleClaim     SaleClaim  @relation(fields: [saleClaimId], references: [id], onDelete: Restrict)
+  rating        Int
+  text          String
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@unique([customerId, vehicleId])
+  @@index([vehicleId, createdAt])
+}
+
+model SellerReview {
+  id            String     @id @default(cuid())
+  customerId    String
+  customer      User       @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  sellerId      String
+  seller        Business   @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+  saleClaimId   String     @unique
+  saleClaim     SaleClaim  @relation(fields: [saleClaimId], references: [id], onDelete: Restrict)
+  rating        Int
+  text          String
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@unique([customerId, sellerId])
+  @@index([sellerId, createdAt])
+}
+
+model AdminLog {
+  id        String   @id @default(cuid())
+  adminId   String
+  action    String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
