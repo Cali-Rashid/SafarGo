@@ -1,35 +1,41 @@
 # SafarGo
 
-A car marketplace that connects customers with brands, dealerships and rental
-agencies. Customers find a vehicle on SafarGo, then agree price, payment and
-handover with the seller on WhatsApp.
+SafarGo is a vehicle marketplace demo. Buyers can browse and contact dealerships
+through WhatsApp. WhatsApp is an enquiry channel; purchases and payments are not
+processed by the app. Vehicle and dealership reviews require a verified sale.
 
-This repository holds the frontend. It runs on sample data in the browser; the
-backend is built separately (see "For the backend developer" in docs/APP.md).
+## Run the app
 
-## Run it
-
-Requires Node.js 22 or newer.
+Install Docker Desktop, then run from the repository root:
 
 ```sh
-cd frontend
-npm install
-npm run dev      # development server
-npm test         # automated tests
-npm run build    # type check and production build
+docker compose up --build
 ```
 
-Set `VITE_CURRENCY` (for example in `frontend/.env.local`) to an ISO currency
-code to change how prices are displayed. The default is `USD`.
+Open the frontend at [http://localhost:5173](http://localhost:5173). The API is
+available at [http://localhost:3001](http://localhost:3001), with its health
+check at `/health`. PostgreSQL is available on port 5432. The Compose stack
+creates a persistent `safargo-postgres` volume and seeds demo accounts.
 
-## Sample accounts
+Demo accounts share the password `safargo-dev-only`:
 
-The sign-in popup has a button for each role: customer, brand, dealership,
-rental agency and admin. Passwords are neither checked nor stored. Changes are
-kept in the browser's local storage; clear the site data to start again.
+| Role | Email |
+| --- | --- |
+| Customer | `customer@example.com` |
+| Dealership | `dealer@example.com` |
+| Brand | `brand@example.com` |
+| Rental agency | `agency@example.com` |
+| Admin | `admin@example.com` |
 
-## Documentation
+The frontend currently uses its local sample API, so UI interactions and seeded
+frontend examples are independent from the PostgreSQL-backed API. The Docker API
+implements authentication, enquiries, sale verification, and verified reviews.
 
-- [docs/APP.md](docs/APP.md): requirements, architecture and decisions
-- [docs/PROGRESS.md](docs/PROGRESS.md): current state and next steps
-- [Agent_PlayBook_2.0.md](Agent_PlayBook_2.0.md): how work is done here
+To stop the services, press `Ctrl+C` or run `docker compose down`. The database
+volume remains. To remove the local database and all its data, run
+`docker compose down -v`.
+
+## Configuration
+
+Copy `.env.example` to `.env` to override local ports and demo settings. The
+default secrets and passwords are for local development only.
