@@ -10,6 +10,7 @@ COPY prisma7.config.ts tsconfig.json ./
 RUN npm run db:generate
 
 COPY src ./src
+COPY scripts ./scripts
 RUN npm run build
 
 EXPOSE 3001
