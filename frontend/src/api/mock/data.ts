@@ -11,10 +11,15 @@ import type {
 } from '../types'
 import { carArt } from './carArt'
 
-export interface StoredReview extends Review { sellerId: string }
-export interface StoredVehicleReview extends VehicleReview { vehicleId: string }
+export interface StoredReview extends Review { sellerId: string; authorId: string }
+export interface StoredVehicleReview extends VehicleReview { vehicleId: string; purchaseId: string }
 export interface StoredEnquiry {
   id: string; customerId: string; offerId: string; createdAt: string; startDate?: string; days?: number
+}
+export interface StoredSaleClaim {
+  id: string; enquiryId: string; customerId: string; sellerId: string; offerId: string; vehicleId: string
+  saleDate: string; status: 'awaiting_customer' | 'disputed' | 'verified' | 'rejected'; createdAt: string
+  customerRespondedAt?: string; adminResolvedAt?: string
 }
 export interface Customer {
   /** `kind:id`, such as `vehicle:jimny` or `seller:harbour-motors`. */
@@ -32,8 +37,7 @@ export interface Db {
   offers: Offer[]
   reviews: StoredReview[]
   vehicleReviews: StoredVehicleReview[]
-  /** `userId:sellerId` pairs allowed to leave a review. */
-  reviewRights: string[]
+  saleClaims: StoredSaleClaim[]
   customers: Record<string, Customer>
   enquiries: StoredEnquiry[]
   notifications: (Notification & { userId: string })[]
@@ -90,18 +94,18 @@ const vehicles: Vehicle[] = vehicleRows.map(
 
 const seller = (
   id: string, kind: Seller['kind'], name: string, area: string, address: string, line: string,
-  distanceKm: number, rating: number, reviewCount: number, about: string,
+  distanceKm: number, about: string,
 ): Seller => ({
-  id, kind, name, area, address, about, distanceKm, rating, reviewCount,
+  id, kind, name, area, address, about, distanceKm, reviewCount: 0,
   phone: `+1 202 555 01${line}`, whatsapp: `+1 202 555 01${line}`,
 })
 
 const sellers: Seller[] = [
-  seller('harbour-motors', 'dealership', 'Harbour Motors', 'Harbour', '14 Quay Road, Harbour', '10', 2.4, 4.6, 3, 'New and used family cars, with a workshop on site.'),
-  seller('northgate-autos', 'dealership', 'Northgate Autos', 'Northgate', '220 North Avenue, Northgate', '11', 5.1, 4.2, 2, 'A large used-car yard with fresh stock every week.'),
-  seller('summit-4x4', 'dealership', 'Summit 4x4', 'Airport Road', '8 Airport Road', '12', 9.8, 4.8, 2, 'Specialists in off-roaders and pickups.'),
-  seller('coastline-rentals', 'agency', 'Coastline Rentals', 'Harbour', '3 Marina Walk, Harbour', '13', 2.9, 4.7, 2, 'Daily rentals, from small hatchbacks to seven-seat SUVs.'),
-  seller('airport-car-hire', 'agency', 'Airport Car Hire', 'Airport Road', 'Terminal Car Park, Airport Road', '14', 11.2, 4.1, 1, 'Collect and return at the airport.'),
+  seller('harbour-motors', 'dealership', 'Harbour Motors', 'Harbour', '14 Quay Road, Harbour', '10', 2.4, 'New and used family cars, with a workshop on site.'),
+  seller('northgate-autos', 'dealership', 'Northgate Autos', 'Northgate', '220 North Avenue, Northgate', '11', 5.1, 'A large used-car yard with fresh stock every week.'),
+  seller('summit-4x4', 'dealership', 'Summit 4x4', 'Airport Road', '8 Airport Road', '12', 9.8, 'Specialists in off-roaders and pickups.'),
+  seller('coastline-rentals', 'agency', 'Coastline Rentals', 'Harbour', '3 Marina Walk, Harbour', '13', 2.9, 'Daily rentals, from small hatchbacks to seven-seat SUVs.'),
+  seller('airport-car-hire', 'agency', 'Airport Car Hire', 'Airport Road', 'Terminal Car Park, Airport Road', '14', 11.2, 'Collect and return at the airport.'),
 ]
 
 type OfferRow = [vehicleId: string, sellerId: string, condition: 'new' | 'used', price: number, km: number, quantity: number]
@@ -154,25 +158,15 @@ const users: User[] = [
 /** Offered as one-click sign-ins, because the sample has no real passwords. */
 export const sampleAccounts = users.map(({ email, role }) => ({ email, role }))
 
-const review = (id: string, sellerId: string, author: string, rating: number, ago: number, text: string): StoredReview => ({
-  id, sellerId, author, rating, text, createdAt: daysAgo(ago),
-})
-
-type VehicleReviewRow = [vehicleId: string, reviewer: string, rating: number, ago: number, boughtOrRented: boolean, text: string]
+type VehicleReviewRow = [vehicleId: string, reviewer: string, sellerId: string, rating: number, ago: number, text: string]
 const vehicleReviewRows: VehicleReviewRow[] = [
-  ['corolla', 'K', 5, 3, true, 'Easy to drive and cheap to run. I have had it for a few months and it has only needed an oil change.'],
-  ['corolla', 'L', 4, 11, true, 'Rented it for a week. Comfortable in town, a little noisy at high speed.'],
-  ['corolla', 'M', 3, 20, false, 'I sat in one at the showroom. The cabin is tidy, but the back seat felt tighter than I expected.'],
-  ['corolla', 'N', 5, 38, true, 'Second Corolla in our family. Parts are easy to find and every mechanic knows the car.'],
-  ['corolla', 'O', 4, 52, false, 'A friend drives one every day and likes it. Considering it for my next car.'],
-  ['land-cruiser', 'P', 5, 8, true, 'Took it off-road for four days with luggage and five people, and it never struggled. It does use a lot of fuel, so plan for that.'],
-  ['land-cruiser', 'Q', 4, 27, false, 'Impressive car, but the price puts it out of my reach.'],
-  ['jimny', 'R', 5, 6, true, 'Great fun on rough tracks. Very little luggage space.'],
-  ['tucson', 'S', 4, 14, true, 'Smooth ride and a clear screen. The hidden lights look good at night.'],
-  ['swift', 'T', 4, 19, true, 'Small, light and easy to park. Exactly what I needed for the city.'],
+  ['corolla', 'K', 'harbour-motors', 5, 3, 'Easy to drive and cheap to run. I have had it for a few months and it has only needed an oil change.'],
+  ['corolla', 'N', 'northgate-autos', 5, 38, 'Second Corolla in our family. Parts are easy to find and every mechanic knows the car.'],
+  ['land-cruiser', 'P', 'summit-4x4', 5, 8, 'Took it off-road for four days with luggage and five people, and it never struggled. It does use a lot of fuel, so plan for that.'],
+  ['tucson', 'S', 'northgate-autos', 4, 14, 'Smooth ride and a clear screen. The hidden lights look good at night.'],
 ]
-const vehicleReviews: StoredVehicleReview[] = vehicleReviewRows.map(([vehicleId, letter, rating, ago, boughtOrRented, text], i) => ({
-  id: `vr${i + 1}`, vehicleId, authorId: `sample-${letter}`, author: `Reviewer ${letter}`, rating, text, boughtOrRented, createdAt: daysAgo(ago),
+const vehicleReviews: StoredVehicleReview[] = vehicleReviewRows.map(([vehicleId, letter, , rating, ago, text], i) => ({
+  id: `vr${i + 1}`, purchaseId: `demo-purchase-${letter}`, vehicleId, authorId: `sample-${letter}`, author: `Reviewer ${letter}`, rating, text, verifiedBuyer: true, createdAt: daysAgo(ago),
 }))
 
 /** Other customers' saved cars, so that sorting by favorites has something to sort. */
@@ -184,27 +178,23 @@ const otherCustomers: Record<string, Customer> = Object.fromEntries(
 export function seed(): Db {
   const pastStart = daysAgo(6).slice(0, 10)
   const corollaRental = offers.find((o) => o.vehicleId === 'swift' && o.mode === 'rent')!
+  const corollaSale = offers.find((o) => o.vehicleId === 'corolla' && o.sellerId === 'harbour-motors' && o.mode === 'buy')!
   const tucsonSale = offers.find((o) => o.vehicleId === 'tucson' && o.mode === 'buy')!
   const jimny = vehicles.find((v) => v.id === 'jimny')!
   return structuredClone({
-    version: 4,
+    version: 5,
     sessionUserId: null,
     featuredBrandId: 'toyota',
     users, brands, sellers, vehicles, offers,
-    reviews: [
-      review('r1', 'harbour-motors', 'Reviewer A', 5, 12, 'The car matched the listing and the paperwork was ready when I arrived.'),
-      review('r2', 'harbour-motors', 'Reviewer B', 4, 40, 'Fair price. They let me have it checked by my own mechanic first.'),
-      review('r3', 'harbour-motors', 'Reviewer C', 5, 66, 'Quick replies on WhatsApp.'),
-      review('r4', 'northgate-autos', 'Reviewer D', 4, 25, 'Good choice of used cars. The yard gets busy on weekends.'),
-      review('r5', 'northgate-autos', 'Reviewer E', 4, 71, 'Straightforward to deal with.'),
-      review('r6', 'summit-4x4', 'Reviewer F', 5, 18, 'They know their off-roaders and explained the service history.'),
-      review('r7', 'summit-4x4', 'Reviewer G', 5, 55, 'Took the truck on a proper test drive before deciding.'),
-      review('r8', 'coastline-rentals', 'Reviewer H', 5, 9, 'Clean car, simple handover.'),
-      review('r9', 'coastline-rentals', 'Reviewer I', 4, 33, 'Pickup took a little longer than planned, otherwise fine.'),
-      review('r10', 'airport-car-hire', 'Reviewer J', 4, 21, 'Handy location right by the terminal.'),
-    ],
+    reviews: [],
     vehicleReviews,
-    reviewRights: ['u-customer:coastline-rentals'],
+    saleClaims: [
+      ...vehicleReviewRows.map(([vehicleId, reviewer, sellerId], i) => {
+        const offer = offers.find((o) => o.vehicleId === vehicleId && o.sellerId === sellerId && o.mode === 'buy')!
+        return { id: `demo-purchase-${reviewer}`, enquiryId: `demo-enquiry-${reviewer}`, customerId: `sample-${reviewer}`, sellerId, offerId: offer.id, vehicleId, saleDate: daysAgo(i + 12).slice(0, 10), status: 'verified' as const, createdAt: daysAgo(i + 12), customerRespondedAt: daysAgo(i + 11) }
+      }),
+      { id: 'sale-claim-e2', enquiryId: 'e2', customerId: 'u-customer', sellerId: 'harbour-motors', offerId: tucsonSale.id, vehicleId: 'tucson', saleDate: new Date().toISOString().slice(0, 10), status: 'awaiting_customer' as const, createdAt: daysAgo(1) },
+    ],
     customers: {
       'u-customer': {
         favorites: ['vehicle:jimny', 'vehicle:z', 'brand:suzuki', 'seller:coastline-rentals'], viewedVehicles: ['jimny', 'corolla', 'z'], viewedBrands: ['suzuki', 'toyota'], searches: ['SUV', 'Toyota'],
@@ -214,6 +204,7 @@ export function seed(): Db {
     enquiries: [
       { id: 'e1', customerId: 'u-customer', offerId: corollaRental.id, createdAt: daysAgo(9), startDate: pastStart, days: 3 },
       { id: 'e2', customerId: 'u-customer', offerId: tucsonSale.id, createdAt: daysAgo(2) },
+      { id: 'e3', customerId: 'u-customer', offerId: corollaSale.id, createdAt: daysAgo(1) },
     ],
     notifications: [
       { id: 'n1', userId: 'u-customer', title: 'Your rental dates have passed', body: 'The Suzuki Swift you asked Coastline Rentals about was due to start already. Choose new dates to ask again.', link: '/account?tab=enquiries', createdAt: daysAgo(5), read: false },
