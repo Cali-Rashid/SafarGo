@@ -1,0 +1,70 @@
+name: Backend API
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: safargo
+          POSTGRES_USER: safargo
+          POSTGRES_PASSWORD: safargo-ci-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U safargo -d safargo"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://safargo:safargo-ci-password@localhost:5432/safargo?schema=public
+      SESSION_SECRET: ci-only-session-secret-change-this-value
+      DEMO_PASSWORD: safargo-ci-demo-password
+      SEED_DEMO_DATA: "true"
+      FRONTEND_ORIGIN: http://localhost:5173
+    steps:
+      - name: Check out README and workflow change
+        uses: actions/checkout@v4
+
+      - name: Check out backend implementation from PR 3
+        run: git clone --depth 1 --single-branch --branch feat/project-readme-ci-legal https://github.com/guuly05/SafarGo.git backend-source
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend-source/backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend-source/backend
+        run: npm ci
+
+      - name: Generate Prisma client
+        working-directory: backend-source/backend
+        run: npm run db:generate
+
+      - name: Build backend
+        working-directory: backend-source/backend
+        run: npm run build
+
+      - name: Apply database migrations
+        working-directory: backend-source/backend
+        run: npm run db:deploy
+
+      - name: Seed CI fixtures
+        working-directory: backend-source/backend
+        run: npm run db:seed
+
+      - name: Run PostgreSQL-backed API smoke flow
+        working-directory: backend-source/backend
+        run: npm run test:smoke
