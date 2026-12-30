@@ -1,10 +1,12 @@
 # SafarGo Terms of Use
 
-**Status:** Draft for the SafarGo competition prototype  
-**Last updated:** 30 December 2026  
-**Operator:** `[Insert the responsible person or organisation]`  
-**Contact:** `[Insert a monitored contact address]`  
-**Applicable region:** `[Confirm before public launch]`
+| Policy detail | Value |
+| --- | --- |
+| Status | Draft for the SafarGo competition prototype |
+| Last updated | 30 December 2026 |
+| Operator | `[Insert the responsible person or organisation]` |
+| Contact | `[Insert a monitored contact address]` |
+| Applicable region | `[Confirm before public launch]` |
 
 These draft terms describe the SafarGo software in this repository. They are not ready to govern a public marketplace. The project owner must identify the operator, choose the governing jurisdiction, and obtain appropriate review before launch. Nothing here is legal advice.
 
