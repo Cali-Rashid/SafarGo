@@ -32,7 +32,8 @@ The interface only shows or hides things. A backend must enforce every rule.
 1. **Buy or rent:** find a vehicle, choose Buy or Rent, sign in if needed, choose a seller (and dates for a rental), then continue on WhatsApp with a prepared message.
 2. **Join as a business:** sign up with the business details, wait for an admin's approval, and correct and resend them if rejected.
 3. **List a vehicle:** a business submits a new or changed record, an admin approves or rejects it, and only approved changes go public.
-4. **Run the platform:** an admin manages users, brands, cars and the featured brand. Each action is logged.
+4. **Verify an offline sale:** after a SafarGo enquiry leads to a completed purchase, the dealership records the sale against that enquiry and the customer confirms it in SafarGo. The resulting record grants verified-buyer review access; it does not mean SafarGo processed or verified payment or legal ownership.
+5. **Run the platform:** an admin manages users, brands, cars and the featured brand. Each action is logged.
 
 ## Features
 
@@ -45,7 +46,7 @@ The interface only shows or hides things. A backend must enforce every rule.
 | Sellers' own photos, descriptions and cars missing from the list | Done on sample data |
 | Business and admin dashboards | Done on sample data |
 | Car reviews | Done on sample data |
-| Business reviews and in-app notifications | Display done; rules open, see below |
+| Business reviews and in-app notifications | Display done; dealership reviews require a confirmed verified purchase; rental-agency reviews are out of scope |
 | Payments | Removed at the owner's request |
 
 ## Data model
@@ -55,7 +56,9 @@ Defined in `frontend/src/api/types.ts`.
 - **Brand** has many **Vehicles** (a model with its specifications and photos).
 - **Seller** is a dealership or a rental agency. An **Offer** is one seller's price, condition, mileage, quantity, photos and description for one vehicle, to buy or to rent.
 - **Enquiry** records that a customer opened a WhatsApp chat about an offer.
-- **VehicleReview** is one customer's rating and text for a vehicle, with their own statement on whether they bought or rented it. One per customer and vehicle; it can be edited.
+- **VerifiedPurchase** records a dealership's completed-sale attestation for a customer and buy offer, linked to a SafarGo enquiry, plus the customer's confirmation. It is not a payment record. “Verified” means both sides confirmed the offline sale in SafarGo; it is not independent proof of payment or vehicle ownership.
+- **VehicleReview** is one verified buyer's rating and text for the vehicle tied to a confirmed purchase. One per customer and vehicle; it can be edited.
+- **SellerReview** is limited to the dealership on that verified purchase. Rental enquiries do not grant review access, and rental-agency reviews are out of scope.
 - **Submission** is a business's proposed change, awaiting an admin.
 - A `registration` submission is a new business account. The **Seller** or **Brand** record is created only when it is approved.
 - **User** has one role; business users are linked to one brand or seller.
@@ -81,6 +84,10 @@ The backend is built separately. The interface calls only the `Api` interface in
 - `api/mock/mockApi.ts` shows the expected behaviour of every call, and its tests describe the rules.
 - Failures must be thrown as `ApiError`. The code decides what the user sees: `unauthenticated` asks them to sign in again and keeps what they typed; `network` offers a retry.
 - The server must enforce roles, ownership, approval and who can review. The interface does not provide security.
+- A WhatsApp enquiry is only a contact record. It never counts as a purchase, payment, booking, or review entitlement.
+- A vehicle review requires a completed sale attested by the owning dealership and confirmed by the customer, both tied to an existing customer enquiry for that buy offer. The server grants and enforces this eligibility.
+- Seller reviews are limited to dealerships and their verified buyers. Rental enquiries do not grant reviews; rental-agency reviews are out of scope.
+- The sample API gates reviews on a confirmed sale claim. A real backend must implement the same server-side checks; client state is not an authority.
 - The server must refuse `admin` at sign-up, hide businesses until approved, and refuse listings from them until then.
 - An offer submission may carry `newVehicle`, a car (and possibly brand) missing from the catalogue. On approval, reuse a matching entry rather than adding a duplicate.
 - Approving a brand sign-up whose brand already exists hands that page to the account, unless another account manages it.
@@ -93,7 +100,7 @@ The backend is built separately. The interface calls only the `Api` interface in
 
 | Date | Decision | Reason |
 | --- | --- | --- |
-| 2026-12-28 | No payment feature. Buy/Rent ends in "Chat on WhatsApp" | Requested by the project owner |
+| 2026-12-28 | No SafarGo payment feature. Buy/Rent ends in "Chat on WhatsApp" | The customer and seller agree payment and handover directly |
 | 2026-12-28 | The cart, transaction statuses and "Failed Rent" become "My enquiries". A rental whose start date has gone by stays visible, marked "Dates have passed" | SafarGo cannot know what was agreed in a private chat |
 | 2026-12-28 | Sign-in is still required before contacting a seller about a vehicle | Frontend specification, sections 8.4 and 17 |
 | 2026-12-28 | Subtitles use a dark yellow (`#946200`); orange buttons have black text | Bright yellow, or white on orange, is too faint to read |
@@ -103,7 +110,8 @@ The backend is built separately. The interface calls only the `Api` interface in
 | 2026-12-29 | Customers can save cars, brands, dealerships and rental agencies. The favorites sort puts the cars saved by most customers first | Owner's definition of favorites |
 | 2026-12-29 | Sellers add their own photos and description to a listing, and can list a car that is not in the catalogue | Approved by the project owner |
 | 2026-12-29 | Sign-up asks for the account type. Businesses need an admin's approval before they are public | Approved by the project owner; stops people posing as a business |
-| 2026-12-29 | Any customer can review a car and must state whether they bought or rented it. The statement is shown as a label and is not verified | Requested by the project owner; SafarGo does not see the deals |
+| 2026-12-30 | Vehicle reviews require a verified completed purchase: the dealership attests to a sale linked to a SafarGo enquiry and the customer confirms it | WhatsApp remains the contact channel; the enquiry alone is not proof of purchase |
+| 2026-12-30 | Seller reviews are available only to verified buyers of the dealership; rental enquiries do not grant reviews | Keep buyer verification consistent and defer renter reviews |
 | 2026-12-29 | No side-by-side comparison page | Requested by the project owner |
 | 2026-12-29 | Car illustrations stay for now | Owner does not need real photos yet |
 | 2026-12-29 | The backend is built by someone else; this work covers the frontend only | Requested by the project owner |
@@ -111,7 +119,7 @@ The backend is built separately. The interface calls only the `Api` interface in
 
 ## Open questions
 
-- Dealership and agency reviews: who may write them, now that no completed transaction is recorded? That form appears only when the API says `canReview`.
+- Sale confirmation uses a dealership attestation against a prior buy enquiry, then customer confirmation in SafarGo. A customer can dispute an unrecognized claim; an admin reviews the records and either rejects or confirms it, with the decision logged. If the evidence is inconclusive, it stays unverified and grants no review access. Do not collect card data or sensitive purchase documents for this MVP.
 - Business checks: what proof should an admin ask for before approving a brand or dealer?
 - Review moderation, and the rating scale: 1 to 5 is assumed.
 - Rental return date: currently start date plus number of days (`returnDate` in `lib/dates.ts`).
@@ -127,6 +135,6 @@ The backend is built separately. The interface calls only the `Api` interface in
 
 ## Backlog
 
-- Owner decisions on the open questions above
+- Decisions on the open questions above
 - Seller details and a complete stacked logo
 - Checks in Safari and Firefox, on real phones and with a screen reader
