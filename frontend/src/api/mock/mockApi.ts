@@ -1,7 +1,7 @@
 import { returnDate, today } from '../../lib/dates'
 import { bodyLabel, conditionLabel, formatKm, formatPrice, roleLabel } from '../../lib/format'
 import {
-  ApiError, type Api, type Brand, type BusinessInput, type BusinessRole, type Condition, type Enquiry, type FavoriteKind, type Filters, type Offer, type SaleClaim,
+  ApiError, type Api, type Brand, type BusinessInput, type BusinessRole, type Condition, type Enquiry, type FavoriteKind, type Filters, type Offer, type Purchase, type SaleClaim,
   type NewVehicleInput, type OfferWithSeller, type OfferWithVehicle, type Role, type Submission, type SubmissionChange, type User,
   type Vehicle, type VehicleSummary,
 } from '../types'
@@ -124,10 +124,18 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
   }
 
   const hasVerifiedPurchase = (customerId: string, vehicleId: string) =>
+    db.purchases.some((purchase) => purchase.customerId === customerId && purchase.vehicleId === vehicleId) ||
     db.saleClaims.some((claim) => claim.customerId === customerId && claim.vehicleId === vehicleId && claim.status === 'verified')
 
   const hasVerifiedSellerPurchase = (customerId: string, sellerId: string) =>
+    db.purchases.some((purchase) => purchase.customerId === customerId && purchase.sellerId === sellerId) ||
     db.saleClaims.some((claim) => claim.customerId === customerId && claim.sellerId === sellerId && claim.status === 'verified')
+
+  const expandPurchase = (purchase: Purchase): Purchase => ({
+    ...purchase,
+    vehicle: summarise(find(db.vehicles, purchase.vehicleId, 'vehicle')),
+    seller: find(db.sellers, purchase.sellerId, 'dealership'),
+  })
 
   // --- Search ------------------------------------------------------------
 
@@ -400,9 +408,12 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
       if (!hasVerifiedPurchase(user.id, vehicleId)) throw new ApiError('forbidden', 'Only a verified buyer can review this vehicle.')
       if (!Number.isInteger(rating) || rating < 1 || rating > RATING_MAX) throw new ApiError('invalid', 'Choose a rating.')
       if (!text.trim()) throw new ApiError('invalid', 'Write a few words about the car.')
+      const purchaseId = db.purchases.find((purchase) => purchase.customerId === user.id && purchase.vehicleId === vehicleId)?.id ??
+        db.saleClaims.find((claim) => claim.customerId === user.id && claim.vehicleId === vehicleId && claim.status === 'verified')?.id
+      if (!purchaseId) throw new ApiError('forbidden', 'Only a verified buyer can review this vehicle.')
       db.vehicleReviews = db.vehicleReviews.filter((r) => r.vehicleId !== vehicleId || r.authorId !== user.id)
       db.vehicleReviews.push({
-        id: id('vr'), purchaseId: db.saleClaims.find((c) => c.customerId === user.id && c.vehicleId === vehicleId && c.status === 'verified')!.id,
+        id: id('vr'), purchaseId,
         vehicleId, authorId: user.id, author: user.name, avatarUrl: user.avatarUrl, verifiedBuyer: true,
         rating, text: text.trim(), createdAt: new Date().toISOString(),
       })
@@ -477,6 +488,26 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
         throw new ApiError('invalid', 'Choose a start date from today onwards and at least one day.')
       }
       db.enquiries.push({ ...input, id: id('e'), customerId: user.id, createdAt: new Date().toISOString() })
+    },
+    async purchases() {
+      const user = requireRole('customer')
+      return db.purchases.filter((purchase) => purchase.customerId === user.id).map(expandPurchase).sort(newest)
+    },
+    async createDemoPurchase(offerId) {
+      const user = requireRole('customer')
+      const offer = find(db.offers, offerId, 'listing')
+      if (offer.mode !== 'buy') throw new ApiError('invalid', 'Only purchase listings can use checkout.')
+      if (!offer.available || offer.quantity < 1) throw new ApiError('invalid', 'This vehicle is no longer available.')
+      const purchase: Purchase = {
+        id: id('order').toUpperCase(), customerId: user.id, offerId: offer.id, vehicleId: offer.vehicleId,
+        sellerId: offer.sellerId, vehicle: summarise(find(db.vehicles, offer.vehicleId, 'vehicle')),
+        seller: find(db.sellers, offer.sellerId, 'dealership'), amount: offer.price,
+        createdAt: new Date().toISOString(), status: 'demo_paid',
+      }
+      offer.quantity -= 1
+      if (offer.quantity === 0) offer.available = false
+      db.purchases.push(purchase)
+      return purchase
     },
     async saleClaims() {
       const user = requireRole('customer')
