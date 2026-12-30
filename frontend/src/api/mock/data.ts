@@ -7,7 +7,7 @@ import {
   siBmw, siFord, siHonda, siHyundai, siNissan, siSuzuki, siToyota, siVolkswagen, type SimpleIcon,
 } from 'simple-icons'
 import type {
-  BodyType, Brand, LogEntry, Notification, Offer, Review, Seller, Submission, User, Vehicle, VehicleReview,
+  BodyType, Brand, LogEntry, Notification, Offer, Purchase, Review, Seller, Submission, User, Vehicle, VehicleReview,
 } from '../types'
 import { carArt } from './carArt'
 
@@ -38,6 +38,7 @@ export interface Db {
   reviews: StoredReview[]
   vehicleReviews: StoredVehicleReview[]
   saleClaims: StoredSaleClaim[]
+  purchases: Purchase[]
   customers: Record<string, Customer>
   enquiries: StoredEnquiry[]
   notifications: (Notification & { userId: string })[]
@@ -182,12 +183,13 @@ export function seed(): Db {
   const tucsonSale = offers.find((o) => o.vehicleId === 'tucson' && o.mode === 'buy')!
   const jimny = vehicles.find((v) => v.id === 'jimny')!
   return structuredClone({
-    version: 5,
+    version: 6,
     sessionUserId: null,
     featuredBrandId: 'toyota',
     users, brands, sellers, vehicles, offers,
     reviews: [],
     vehicleReviews,
+    purchases: [],
     saleClaims: [
       ...vehicleReviewRows.map(([vehicleId, reviewer, sellerId], i) => {
         const offer = offers.find((o) => o.vehicleId === vehicleId && o.sellerId === sellerId && o.mode === 'buy')!
