@@ -3,9 +3,8 @@ import { createMockApi } from './mock/mockApi'
 import type { Api } from './types'
 
 /**
- * The single place the interface gets its data from. No backend exists yet, so
- * this is the in-browser sample. When it does, write an `Api` implementation
- * that calls it and swap it in here; nothing else should need to change.
+ * The interface currently runs against the in-browser sample so the full demo
+ * remains usable while the API contract is wired into this adapter.
  */
 export const api: Api = createMockApi()
 export const usingSampleData = true
