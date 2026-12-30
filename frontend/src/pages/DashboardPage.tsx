@@ -1,14 +1,53 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { api, type OfferWithVehicle, type VehicleSummary } from '../api'
+import { api, type Enquiry, type OfferWithVehicle, type VehicleSummary } from '../api'
 import { BusinessForm, OfferForm, VehicleForm } from '../components/editors'
 import { Async, Dialog, Message, Picture, Tabs, useTab, useTitle } from '../components/ui'
 import { SubmissionList } from '../components/SubmissionList'
 import { listingImage } from '../components/listings'
 import { conditionLabel, formatKm, formatNumber, formatPrice, roleLabel, vehicleName } from '../lib/format'
+import { today } from '../lib/dates'
 import { useAsync } from '../lib/useAsync'
 
-const tabs = [{ id: 'listings', label: 'Vehicles' }, { id: 'submissions', label: 'Submissions' }, { id: 'details', label: 'Business details' }] as const
+const tabs = [
+  { id: 'listings', label: 'Vehicles' }, { id: 'submissions', label: 'Submissions' },
+  { id: 'sales', label: 'Sale confirmations' }, { id: 'details', label: 'Business details' },
+] as const
+
+function SaleConfirmations() {
+  const state = useAsync(() => api.businessSaleEnquiries(), [])
+  const [error, setError] = useState<string>()
+  const attest = async (enquiryId: string, saleDate: string) => {
+    try { await api.attestOfflineSale(enquiryId, saleDate); setError(undefined); state.reload() }
+    catch (e) { setError((e as Error).message) }
+  }
+  return (
+    <section className="sale-confirmations">
+      <header className="section-head"><div><h2>Completed sales</h2><p className="lead">Confirm an offline sale after handover. The customer must confirm before review access opens.</p></div></header>
+      {error && <p className="notice notice-error" role="alert">{error}</p>}
+      <Async state={state}>
+        {(list: Enquiry[]) => list.length ? (
+          <ul className="sale-list">
+            {list.map((enquiry) => (
+              <SaleEnquiryRow key={enquiry.id} enquiry={enquiry} onAttest={attest} />
+            ))}
+          </ul>
+        ) : <Message title="No sale confirmations to send">Only earlier buy enquiries for your dealership can be confirmed. Rental enquiries never count as a purchase.</Message>}
+      </Async>
+    </section>
+  )
+}
+
+function SaleEnquiryRow({ enquiry, onAttest }: { enquiry: Enquiry; onAttest: (id: string, date: string) => void }) {
+  const [saleDate, setSaleDate] = useState(today())
+  return (
+    <li className="sale-enquiry-row">
+      <div><h3>{vehicleName(enquiry.vehicle)}</h3><p>Customer: {enquiry.customerName}</p><p>Enquiry on {new Date(enquiry.createdAt).toLocaleDateString()}</p></div>
+      <label className="sale-date-field">Completed sale date<input type="date" max={today()} value={saleDate} onChange={(event) => setSaleDate(event.target.value)} /></label>
+      <button className="btn btn-primary" type="button" onClick={() => onAttest(enquiry.id, saleDate)}>Confirm sale</button>
+    </li>
+  )
+}
 
 export function DashboardPage() {
   const state = useAsync(() => api.business(), [])
@@ -22,6 +61,8 @@ export function DashboardPage() {
       {({ role, approval, profile, vehicles, offers, submissions }) => {
         const isBrand = role === 'brand'
         const mode = role === 'agency' ? 'rent' : 'buy'
+        const visibleTabs = tabs.filter((item) => item.id !== 'sales' || role === 'dealership')
+        const activeTab = visibleTabs.some((item) => item.id === tab) ? tab : 'listings'
         const close = () => setEditing(null)
         const done = () => { close(); setSent(true); state.reload() }
         const start = (item: typeof editing) => { setSent(false); setEditing(item) }
@@ -52,10 +93,10 @@ export function DashboardPage() {
               <div><h1>{profile.name}</h1><p>{roleLabel[role]} dashboard</p></div>
               <Link className="btn" to={isBrand ? `/brands/${profile.id}` : `/sellers/${profile.id}`}>View public page</Link>
             </header>
-            <Tabs label="Dashboard sections" active={tab} tabs={tabs.map((t) => (t.id === 'submissions' ? { ...t, count: pending } : t))} />
+            <Tabs label="Dashboard sections" active={activeTab} tabs={visibleTabs.map((t) => (t.id === 'submissions' ? { ...t, count: pending } : t))} />
             {sent && <p className="notice notice-ok" role="status">Sent for approval. It goes live once an admin approves it.</p>}
 
-            {tab === 'listings' && (
+            {activeTab === 'listings' && (
               <section>
                 <header className="section-head"><h2>{isBrand ? 'Your models' : 'Your listings'}</h2><button className="btn btn-primary" onClick={() => start({})}>Add {isBrand ? 'vehicle' : 'listing'}</button></header>
                 {!vehicles.length && !offers.length && <Message title="Nothing listed yet">Add your first {isBrand ? 'vehicle' : 'listing'} and send it for approval.</Message>}
@@ -82,8 +123,9 @@ export function DashboardPage() {
                 </ul>
               </section>
             )}
-            {tab === 'submissions' && <SubmissionList submissions={submissions} />}
-            {tab === 'details' && (
+            {activeTab === 'submissions' && <SubmissionList submissions={submissions} />}
+            {activeTab === 'sales' && role === 'dealership' && <SaleConfirmations />}
+            {activeTab === 'details' && (
               <div className="narrow">
                 <p className="lead">Changes appear publicly after an admin approves them.</p>
                 <BusinessForm initial={profile} isBrand={isBrand} submitLabel="Submit for approval" onSave={async (data) => { await api.submit({ kind: 'business', targetId: profile.id, data }); state.reload() }} />
