@@ -18,6 +18,7 @@ import { SettingsPage } from './pages/SettingsPage'
 import { VehiclePage } from './pages/VehiclePage'
 import { SessionProvider, useSession } from './state/session'
 import './styles/main.css'
+import './styles/account-auth.css'
 
 /** Shows the right interface for a role. The backend must still enforce access. */
 function Restricted({ roles, children }: { roles?: Role[]; children: ReactNode }) {
