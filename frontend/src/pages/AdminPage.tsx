@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { api, type Brand, type NewUser, type Role, type User, type VehicleSummary } from '../api'
+import { api, type Brand, type NewUser, type Role, type SaleClaim, type User, type VehicleSummary } from '../api'
 import { VehicleForm } from '../components/editors'
 import { SubmissionList } from '../components/SubmissionList'
 import { Async, ConfirmButton, Dialog, Field, Form, ImageField, Message, Segmented, Tabs, useTab, useTitle } from '../components/ui'
@@ -11,7 +11,8 @@ import { useSession } from '../state/session'
 
 const tabs = [
   { id: 'approvals', label: 'Approvals' }, { id: 'users', label: 'Users' }, { id: 'catalogue', label: 'Brands and cars' },
-  { id: 'database', label: 'Database' }, { id: 'enquiries', label: 'Enquiries' }, { id: 'log', label: 'Action log' },
+  { id: 'database', label: 'Database' }, { id: 'enquiries', label: 'Enquiries' },
+  { id: 'saleClaims', label: 'Sale disputes' }, { id: 'log', label: 'Action log' },
 ] as const
 
 function useAction(reload: () => void) {
@@ -178,6 +179,29 @@ function Enquiries() {
   )
 }
 
+function SaleDisputes() {
+  const state = useAsync(() => api.adminSaleClaims(), [])
+  const { run, notice } = useAction(state.reload)
+  return (
+    <>
+      <p className="lead">A claim is verified only after the buyer and dealership confirm the offline sale. Review disputed claims; SafarGo does not verify payment.</p>
+      {notice}
+      <Async state={state}>
+        {(claims: SaleClaim[]) => claims.length ? (
+          <ul className="sale-list">
+            {claims.map((claim) => (
+              <li key={claim.id}>
+                <div><h3>{claim.vehicleName}</h3><p>{claim.customerName} and {claim.sellerName}</p><p>Sale date: {formatDate(claim.saleDate)}</p></div>
+                <div className="row"><button className="btn btn-primary" onClick={() => run(api.adminResolveSaleClaim(claim.id, true))}>Verify sale</button><button className="btn" onClick={() => run(api.adminResolveSaleClaim(claim.id, false))}>Reject claim</button></div>
+              </li>
+            ))}
+          </ul>
+        ) : <Message title="No disputed sales">Claims the customer confirms are verified automatically. Disputed claims appear here.</Message>}
+      </Async>
+    </>
+  )
+}
+
 function Log() {
   const state = useAsync(() => api.adminLog(), [])
   return (
@@ -204,6 +228,7 @@ export function AdminPage() {
       {tab === 'catalogue' && <Records key="catalogue" edit={false} />}
       {tab === 'database' && <Records key="database" edit />}
       {tab === 'enquiries' && <Enquiries />}
+      {tab === 'saleClaims' && <SaleDisputes />}
       {tab === 'log' && <Log />}
     </>
   )
