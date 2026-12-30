@@ -1,10 +1,12 @@
 # SafarGo Privacy Policy
 
-**Status:** Draft for the SafarGo competition prototype  
-**Last updated:** 30 December 2026  
-**Controller/operator:** `[Insert the responsible person or organisation]`  
-**Privacy contact:** `[Insert a monitored email address and postal address]`  
-**Applicable region:** `[Confirm before public launch]`
+| Policy detail | Value |
+| --- | --- |
+| Status | Draft for the SafarGo competition prototype |
+| Last updated | 30 December 2026 |
+| Controller/operator | `[Insert the responsible person or organisation]` |
+| Privacy contact | `[Insert a monitored email address and postal address]` |
+| Applicable region | `[Confirm before public launch]` |
 
 This draft describes the SafarGo software in this repository. It is not a final notice for a live marketplace. Before any public deployment, the project owner must identify the data controller, choose the applicable jurisdiction, confirm lawful bases, set retention periods, and publish working contact details. Privacy notice requirements differ by location. This policy does not replace legal advice.
 
