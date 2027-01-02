@@ -37,7 +37,7 @@ export interface Seller {
   area: string
   address: string
   phone: string
-  /** Full international number. The only contact channel for closing a deal. */
+  /** Full international number, used for questions and other enquiries. */
   whatsapp: string
   distanceKm?: number
   rating?: number
@@ -177,13 +177,13 @@ export interface Review {
 export interface VehicleReviewInput {
   rating: number
   text: string
-  /** The reviewer's own statement. SafarGo cannot confirm it. */
-  boughtOrRented: boolean
 }
 
-export interface VehicleReview extends Review, VehicleReviewInput {
+export interface VehicleReview extends Review {
   authorId: string
   avatarUrl?: string
+  /** Every published review is backed by a SafarGo order or confirmed offline sale. */
+  verifiedBuyer: true
 }
 
 export interface VehicleReviews {
@@ -191,6 +191,41 @@ export interface VehicleReviews {
   reviews: VehicleReview[]
   average?: number
   ratingMax: number
+  canReview: boolean
+}
+
+export type SaleClaimStatus = 'awaiting_customer' | 'disputed' | 'verified' | 'rejected'
+
+/** Both parties attest to an off-platform completed sale; this is not a payment record. */
+export interface SaleClaim {
+  id: string
+  enquiryId: string
+  customerId: string
+  customerName: string
+  sellerId: string
+  sellerName: string
+  offerId: string
+  vehicleId: string
+  vehicleName: string
+  saleDate: string
+  status: SaleClaimStatus
+  createdAt: string
+  customerRespondedAt?: string
+  adminResolvedAt?: string
+}
+
+/** A locally simulated checkout record. It never contains payment credentials. */
+export interface Purchase {
+  id: string
+  customerId: string
+  offerId: string
+  vehicleId: string
+  sellerId: string
+  vehicle: VehicleSummary
+  seller: Seller
+  amount: number
+  createdAt: string
+  status: 'demo_paid'
 }
 
 export interface SellerDetail extends Seller {
@@ -328,10 +363,17 @@ export interface Api {
   recommendations(): Promise<Recommendations>
   enquiries(): Promise<Enquiry[]>
   createEnquiry(input: EnquiryInput): Promise<void>
+  purchases(): Promise<Purchase[]>
+  /** Completes the demo checkout without accepting or storing card credentials. */
+  createDemoPurchase(offerId: string): Promise<Purchase>
+  saleClaims(): Promise<SaleClaim[]>
+  confirmSaleClaim(id: string, purchased: boolean): Promise<void>
   notifications(): Promise<Notification[]>
   markNotificationsRead(): Promise<void>
 
   business(): Promise<Business>
+  businessSaleEnquiries(): Promise<Enquiry[]>
+  attestOfflineSale(enquiryId: string, saleDate: string): Promise<void>
   submit(change: SubmissionChange): Promise<void>
 
   adminUsers(): Promise<User[]>
@@ -346,5 +388,7 @@ export interface Api {
   adminSubmissions(): Promise<Submission[]>
   adminDecide(id: string, approve: boolean): Promise<void>
   adminEnquiries(): Promise<Enquiry[]>
+  adminSaleClaims(): Promise<SaleClaim[]>
+  adminResolveSaleClaim(id: string, verified: boolean): Promise<void>
   adminLog(): Promise<LogEntry[]>
 }

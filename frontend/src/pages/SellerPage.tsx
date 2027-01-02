@@ -74,9 +74,10 @@ function SellerLoader({ id }: { id: string }) {
             {!s.reviews.length && <p>No reviews yet.</p>}
             <ul className="review-list">
               {s.reviews.map((r) => (
-                <li key={r.id}><p><strong>{r.author}</strong> <span>{r.rating} out of {s.ratingMax}, {formatDate(r.createdAt)}</span></p><p>{r.text}</p></li>
+                <li key={r.id}><p><strong>{r.author}</strong> <span>{r.rating} out of {s.ratingMax}, {formatDate(r.createdAt)}</span> <span className="status status-approved">Verified buyer</span></p><p>{r.text}</p></li>
               ))}
             </ul>
+            {!s.reviews.length && <p>{s.canReview ? 'Your confirmed purchase makes you eligible to review this dealership.' : 'Only verified buyers can review dealerships. A WhatsApp enquiry alone does not qualify.'}</p>}
           </section>
         </>
       )}

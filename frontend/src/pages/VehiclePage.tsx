@@ -32,7 +32,7 @@ function Gallery({ vehicle }: { vehicle: VehicleDetail }) {
   )
 }
 
-function OfferList({ title, offers, onChat }: { title: string; offers: OfferWithSeller[]; onChat?: (o: OfferWithSeller) => void }) {
+function OfferList({ title, offers, onSelect }: { title: string; offers: OfferWithSeller[]; onSelect?: (o: OfferWithSeller) => void }) {
   if (!offers.length) return null
   return (
     <section>
@@ -48,7 +48,7 @@ function OfferList({ title, offers, onChat }: { title: string; offers: OfferWith
             </div>
             <p className="offer-meta">{conditionLabel[o.condition]}{o.condition === 'used' && `, ${formatKm(o.mileageKm)}`}<br />{o.quantity} available</p>
             <p className="offer-price"><strong>{formatPrice(o.price)}</strong>{o.mode === 'rent' && '/day'}</p>
-            {onChat && <button className="btn" aria-label={`Contact ${o.seller.name} about this vehicle`} onClick={() => onChat(o)}>Contact</button>}
+            {onSelect && <button className={`btn ${o.mode === 'buy' ? 'btn-primary' : ''}`} aria-label={`${o.mode === 'buy' ? 'Buy from' : 'Enquire with'} ${o.seller.name}`} onClick={() => onSelect(o)}>{o.mode === 'buy' ? 'Buy this car' : 'Ask about rental'}</button>}
           </li>
         ))}
       </ul>
@@ -100,8 +100,8 @@ function Detail({ vehicle: v }: { vehicle: VehicleDetail }) {
           </dl>
         </section>
       </div>
-      <OfferList title="Dealerships near you" offers={v.offers.filter((o) => o.mode === 'buy')} onChat={mayEnquire ? open : undefined} />
-      <OfferList title="Rental agencies near you" offers={v.offers.filter((o) => o.mode === 'rent')} onChat={mayEnquire ? open : undefined} />
+      <OfferList title="Dealerships near you" offers={v.offers.filter((o) => o.mode === 'buy')} onSelect={mayEnquire ? open : undefined} />
+      <OfferList title="Rental agencies near you" offers={v.offers.filter((o) => o.mode === 'rent')} onSelect={mayEnquire ? open : undefined} />
       {v.background && <section className="prose"><h2>About the {v.model}</h2><p>{v.background}</p></section>}
       <VehicleReviewSection vehicleId={v.id} name={vehicleName(v)} />
       <Carousel title="Similar models" subtitle={`More from ${v.brand.name}`} vehicles={v.similarModels} />

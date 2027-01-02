@@ -1,5 +1,5 @@
 import { Star } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { api, type VehicleReview, type VehicleReviews } from '../api'
 import { formatDate } from '../lib/dates'
 import { plural } from '../lib/format'
@@ -33,9 +33,7 @@ function ReviewCard({ review: r, max }: { review: VehicleReview; max: number }) 
         </div>
         <span className="rating"><Star aria-hidden="true" /> <strong>{r.rating}</strong><span className="sr-only"> out of {max}</span></span>
       </header>
-      <span className={`status ${r.boughtOrRented ? 'status-approved' : 'status-neutral'}`}>
-        {r.boughtOrRented ? 'Bought or rented this car' : 'Has not bought or rented this car'}
-      </span>
+      {r.verifiedBuyer && <span className="status status-approved">Verified buyer</span>}
       <p>{r.text}</p>
     </li>
   )
@@ -44,30 +42,19 @@ function ReviewCard({ review: r, max }: { review: VehicleReview; max: number }) 
 function ReviewForm({ vehicleId, mine, max, onSaved }: { vehicleId: string; mine?: VehicleReview; max: number; onSaved: () => void }) {
   const [rating, setRating] = useState(mine ? String(mine.rating) : '')
   const [text, setText] = useState(mine?.text ?? '')
-  const [boughtOrRented, setBoughtOrRented] = useState(mine?.boughtOrRented)
-  const name = useId()
   return (
     <Form
       submitLabel={mine ? 'Save review' : 'Post review'}
       onSubmit={async () => {
-        await api.saveVehicleReview(vehicleId, { rating: Number(rating), text: text.trim(), boughtOrRented: !!boughtOrRented })
+        await api.saveVehicleReview(vehicleId, { rating: Number(rating), text: text.trim() })
         onSaved()
       }}
     >
-      <fieldset className="offer-options">
-        <legend>Your experience with this car</legend>
-        {([[true, 'I bought or rented this car'], [false, 'I have not bought or rented this car']] as const).map(([value, label]) => (
-          <label key={label}>
-            <input type="radio" name={name} required checked={boughtOrRented === value} onChange={() => setBoughtOrRented(value)} />
-            <span>{label}</span>
-          </label>
-        ))}
-      </fieldset>
       <RatingField max={max} value={rating} onChange={setRating} />
       <Field label="Your review">
         <textarea required rows={4} maxLength={1000} value={text} onChange={(e) => { e.target.setCustomValidity(e.target.value.trim() ? '' : 'Write a few words.'); setText(e.target.value) }} />
       </Field>
-      <p className="fine-print">Your name, profile picture and the choice above are shown with your review.</p>
+      <p className="fine-print">Your name and profile picture appear with a verified-buyer label.</p>
     </Form>
   )
 }
@@ -86,15 +73,17 @@ function Loaded({ vehicleId, name, data, reload }: { vehicleId: string; name: st
           <h2>Reviews</h2>
           <p className="subtitle">{average == null ? 'No reviews yet' : `${average} out of ${ratingMax}, ${plural(reviews.length, 'review')}`}</p>
         </div>
-        {(!user || user.role === 'customer') && (
+        {data.canReview && user?.role === 'customer' ? (
           <button className="btn" onClick={() => withSignIn((u) => { if (u.role === 'customer') setOpen('write') }, 'Sign in to review this car.')}>
             {mine ? 'Edit your review' : 'Write a review'}
           </button>
-        )}
+        ) : !user ? (
+          <button className="link-btn" onClick={() => withSignIn(() => reload(), 'Sign in to check whether you can review this car.')}>Sign in to check eligibility</button>
+        ) : user.role === 'customer' ? <span className="status status-neutral">Verified buyers only</span> : null}
       </header>
       {reviews.length
         ? <ul className="review-grid">{preview.map((r) => <ReviewCard key={r.id} review={r} max={ratingMax} />)}</ul>
-        : <p>Be the first to share what you think of the {name}.</p>}
+        : <p>{data.canReview ? `Your confirmed purchase makes you eligible to review the ${name}.` : `Only verified buyers can review the ${name}. Complete checkout on SafarGo or confirm an offline sale reported by the dealership.`}</p>}
       {hasMore && <button className="btn" onClick={() => setOpen('all')}>See all {plural(reviews.length, 'review')}</button>}
       {open === 'all' && (
         <Dialog title={`${name} reviews`} onClose={() => setOpen(null)}>
@@ -111,7 +100,8 @@ function Loaded({ vehicleId, name, data, reload }: { vehicleId: string; name: st
 }
 
 export function VehicleReviewSection({ vehicleId, name }: { vehicleId: string; name: string }) {
-  const state = useAsync(() => api.vehicleReviews(vehicleId), [vehicleId])
+  const { user } = useSession()
+  const state = useAsync(() => api.vehicleReviews(vehicleId), [vehicleId, user?.id])
   return (
     <section className="reviews">
       <Async state={state}>{(data) => <Loaded vehicleId={vehicleId} name={name} data={data} reload={state.reload} />}</Async>

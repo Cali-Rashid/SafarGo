@@ -1,14 +1,14 @@
 import { returnDate, today } from '../../lib/dates'
 import { bodyLabel, conditionLabel, formatKm, formatPrice, roleLabel } from '../../lib/format'
 import {
-  ApiError, type Api, type Brand, type BusinessInput, type BusinessRole, type Condition, type Enquiry, type FavoriteKind, type Filters, type Offer,
+  ApiError, type Api, type Brand, type BusinessInput, type BusinessRole, type Condition, type Enquiry, type FavoriteKind, type Filters, type Offer, type Purchase, type SaleClaim,
   type NewVehicleInput, type OfferWithSeller, type OfferWithVehicle, type Role, type Submission, type SubmissionChange, type User,
   type Vehicle, type VehicleSummary,
 } from '../types'
-import { seed, type Customer, type Db, type StoredEnquiry } from './data'
+import { seed, type Customer, type Db, type StoredEnquiry, type StoredSaleClaim } from './data'
 
 const STORAGE_KEY = 'safargo-sample'
-const DB_VERSION = 4
+const DB_VERSION = 5
 const RATING_MAX = 5
 
 function load(storage?: Storage): Db {
@@ -110,6 +110,32 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
       datesPassed: !!e.startDate && e.startDate < today(),
     }
   }
+
+  const expandSaleClaim = (claim: StoredSaleClaim): SaleClaim => {
+    find(db.offers, claim.offerId, 'listing')
+    const seller = find(db.sellers, claim.sellerId, 'business')
+    const vehicle = find(db.vehicles, claim.vehicleId, 'vehicle')
+    return {
+      ...claim,
+      customerName: db.users.find((u) => u.id === claim.customerId)?.name ?? 'Deleted customer',
+      sellerName: seller.name,
+      vehicleName: `${find(db.brands, vehicle.brandId, 'brand').name} ${vehicle.model}`,
+    }
+  }
+
+  const hasVerifiedPurchase = (customerId: string, vehicleId: string) =>
+    db.purchases.some((purchase) => purchase.customerId === customerId && purchase.vehicleId === vehicleId) ||
+    db.saleClaims.some((claim) => claim.customerId === customerId && claim.vehicleId === vehicleId && claim.status === 'verified')
+
+  const hasVerifiedSellerPurchase = (customerId: string, sellerId: string) =>
+    db.purchases.some((purchase) => purchase.customerId === customerId && purchase.sellerId === sellerId) ||
+    db.saleClaims.some((claim) => claim.customerId === customerId && claim.sellerId === sellerId && claim.status === 'verified')
+
+  const expandPurchase = (purchase: Purchase): Purchase => ({
+    ...purchase,
+    vehicle: summarise(find(db.vehicles, purchase.vehicleId, 'vehicle')),
+    seller: find(db.sellers, purchase.sellerId, 'dealership'),
+  })
 
   // --- Search ------------------------------------------------------------
 
@@ -369,17 +395,27 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
         return author ? { ...r, author: author.name, avatarUrl: author.avatarUrl } : r
       })
       const total = reviews.reduce((n, r) => n + r.rating, 0)
-      return { reviews, ratingMax: RATING_MAX, average: reviews.length ? Math.round((total / reviews.length) * 10) / 10 : undefined }
+      const user = current()
+      return {
+        reviews, ratingMax: RATING_MAX,
+        average: reviews.length ? Math.round((total / reviews.length) * 10) / 10 : undefined,
+        canReview: user?.role === 'customer' && hasVerifiedPurchase(user.id, vehicleId),
+      }
     },
-    async saveVehicleReview(vehicleId, { rating, text, boughtOrRented }) {
+    async saveVehicleReview(vehicleId, { rating, text }) {
       const user = requireRole('customer')
       find(db.vehicles, vehicleId, 'vehicle')
+      if (!hasVerifiedPurchase(user.id, vehicleId)) throw new ApiError('forbidden', 'Only a verified buyer can review this vehicle.')
       if (!Number.isInteger(rating) || rating < 1 || rating > RATING_MAX) throw new ApiError('invalid', 'Choose a rating.')
       if (!text.trim()) throw new ApiError('invalid', 'Write a few words about the car.')
+      const purchaseId = db.purchases.find((purchase) => purchase.customerId === user.id && purchase.vehicleId === vehicleId)?.id ??
+        db.saleClaims.find((claim) => claim.customerId === user.id && claim.vehicleId === vehicleId && claim.status === 'verified')?.id
+      if (!purchaseId) throw new ApiError('forbidden', 'Only a verified buyer can review this vehicle.')
       db.vehicleReviews = db.vehicleReviews.filter((r) => r.vehicleId !== vehicleId || r.authorId !== user.id)
       db.vehicleReviews.push({
-        id: id('vr'), vehicleId, authorId: user.id, author: user.name, avatarUrl: user.avatarUrl,
-        rating, text: text.trim(), boughtOrRented, createdAt: new Date().toISOString(),
+        id: id('vr'), purchaseId,
+        vehicleId, authorId: user.id, author: user.name, avatarUrl: user.avatarUrl, verifiedBuyer: true,
+        rating, text: text.trim(), createdAt: new Date().toISOString(),
       })
     },
     async brand(brandId, sort) {
@@ -392,21 +428,28 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
     async seller(sellerId) {
       const s = find(db.sellers, sellerId, 'seller')
       const user = current()
+      const reviews = db.reviews.filter((r) => r.sellerId === s.id).sort(newest).map((r) => {
+        const author = db.users.find((u) => u.id === r.authorId)
+        return author ? { ...r, author: author.name } : r
+      })
+      const total = reviews.reduce((n, r) => n + r.rating, 0)
       return {
-        ...s,
+        ...s, reviewCount: reviews.length, rating: reviews.length ? Math.round((total / reviews.length) * 10) / 10 : undefined,
         offers: db.offers.filter((o) => o.sellerId === s.id && o.available && o.quantity > 0).map(withVehicle),
-        reviews: db.reviews.filter((r) => r.sellerId === s.id).sort(newest),
-        canReview: !!user && db.reviewRights.includes(`${user.id}:${s.id}`),
+        reviews,
+        canReview: user?.role === 'customer' && hasVerifiedSellerPurchase(user.id, s.id),
         ratingMax: RATING_MAX,
       }
     },
     async addReview(sellerId, rating, text) {
       const user = requireRole('customer')
-      const right = `${user.id}:${sellerId}`
-      if (!db.reviewRights.includes(right)) throw new ApiError('forbidden', 'You cannot review this business yet.')
+      if (!hasVerifiedSellerPurchase(user.id, sellerId)) throw new ApiError('forbidden', 'Only a verified buyer can review this dealership.')
+      if (!Number.isInteger(rating) || rating < 1 || rating > RATING_MAX) throw new ApiError('invalid', 'Choose a rating.')
+      if (!text.trim()) throw new ApiError('invalid', 'Write a few words about the dealership.')
       const s = find(db.sellers, sellerId, 'seller')
-      db.reviews.push({ id: id('r'), sellerId, author: user.name, rating, text, createdAt: new Date().toISOString() })
-      db.reviewRights = db.reviewRights.filter((r) => r !== right)
+      if (s.kind !== 'dealership') throw new ApiError('forbidden', 'Only verified buyers can review a dealership.')
+      db.reviews = db.reviews.filter((r) => r.sellerId !== sellerId || r.authorId !== user.id)
+      db.reviews.push({ id: id('r'), sellerId, authorId: user.id, author: user.name, rating, text: text.trim(), createdAt: new Date().toISOString() })
       const all = db.reviews.filter((r) => r.sellerId === sellerId)
       s.reviewCount = all.length
       s.rating = Math.round((all.reduce((n, r) => n + r.rating, 0) / all.length) * 10) / 10
@@ -446,6 +489,45 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
       }
       db.enquiries.push({ ...input, id: id('e'), customerId: user.id, createdAt: new Date().toISOString() })
     },
+    async purchases() {
+      const user = requireRole('customer')
+      return db.purchases.filter((purchase) => purchase.customerId === user.id).map(expandPurchase).sort(newest)
+    },
+    async createDemoPurchase(offerId) {
+      const user = requireRole('customer')
+      const offer = find(db.offers, offerId, 'listing')
+      if (offer.mode !== 'buy') throw new ApiError('invalid', 'Only purchase listings can use checkout.')
+      if (!offer.available || offer.quantity < 1) throw new ApiError('invalid', 'This vehicle is no longer available.')
+      const purchase: Purchase = {
+        id: id('order').toUpperCase(), customerId: user.id, offerId: offer.id, vehicleId: offer.vehicleId,
+        sellerId: offer.sellerId, vehicle: summarise(find(db.vehicles, offer.vehicleId, 'vehicle')),
+        seller: find(db.sellers, offer.sellerId, 'dealership'), amount: offer.price,
+        createdAt: new Date().toISOString(), status: 'demo_paid',
+      }
+      offer.quantity -= 1
+      if (offer.quantity === 0) offer.available = false
+      db.purchases.push(purchase)
+      return purchase
+    },
+    async saleClaims() {
+      const user = requireRole('customer')
+      return db.saleClaims.filter((claim) => claim.customerId === user.id).map(expandSaleClaim).sort(newest)
+    },
+    async confirmSaleClaim(claimId, purchased) {
+      const user = requireRole('customer')
+      const claim = find(db.saleClaims, claimId, 'sale confirmation')
+      if (claim.customerId !== user.id) throw new ApiError('forbidden', 'This sale confirmation belongs to another customer.')
+      if (claim.status !== 'awaiting_customer') throw new ApiError('invalid', 'This sale confirmation has already been answered.')
+      claim.status = purchased ? 'verified' : 'disputed'
+      claim.customerRespondedAt = new Date().toISOString()
+      const sellerUser = db.users.find((u) => u.businessId === claim.sellerId && u.role === 'dealership')
+      if (sellerUser) db.notifications.push({
+        id: id('n'), userId: sellerUser.id,
+        title: purchased ? 'Sale confirmed by customer' : 'Sale confirmation needs review',
+        body: purchased ? 'A customer confirmed the completed sale. Their verified-buyer review access is now active.' : 'A customer did not recognize the sale claim. An admin will review it.',
+        link: purchased ? `/vehicles/${claim.vehicleId}` : '/dashboard?tab=sales', createdAt: new Date().toISOString(), read: false,
+      })
+    },
     async notifications() {
       const user = requireRole()
       return db.notifications.filter((n) => n.userId === user.id).sort(newest)
@@ -478,6 +560,39 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
         role: user.role as BusinessRole, approval: 'approved', profile: { id: businessId, name, logoUrl, about, address, area, phone, whatsapp },
         vehicles: [], offers: db.offers.filter((o) => o.sellerId === businessId).map(withVehicle), submissions,
       }
+    },
+    async businessSaleEnquiries() {
+      const user = requireRole('dealership')
+      const sellerId = user.businessId ?? ''
+      if (!businessRecord('dealership', sellerId)) throw new ApiError('forbidden', 'An admin has to approve your dealership first.')
+      const claimed = new Set(db.saleClaims.map((claim) => claim.enquiryId))
+      return db.enquiries
+        .filter((enquiry) => {
+          const offer = db.offers.find((item) => item.id === enquiry.offerId)
+          return offer?.sellerId === sellerId && offer.mode === 'buy' && !claimed.has(enquiry.id)
+        })
+        .map(expandEnquiry).sort(newest)
+    },
+    async attestOfflineSale(enquiryId, saleDate) {
+      const user = requireRole('dealership')
+      const sellerId = user.businessId ?? ''
+      if (!businessRecord('dealership', sellerId)) throw new ApiError('forbidden', 'An admin has to approve your dealership first.')
+      const enquiry = find(db.enquiries, enquiryId, 'enquiry')
+      const offer = find(db.offers, enquiry.offerId, 'listing')
+      if (offer.mode !== 'buy' || offer.sellerId !== sellerId) throw new ApiError('forbidden', 'You can only confirm a sale for your own dealership enquiry.')
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(saleDate) || saleDate > today()) throw new ApiError('invalid', 'Enter a completed sale date that is not in the future.')
+      if (db.saleClaims.some((claim) => claim.enquiryId === enquiryId)) throw new ApiError('invalid', 'This enquiry already has a sale confirmation.')
+      const claim: StoredSaleClaim = {
+        id: id('sale'), enquiryId, customerId: enquiry.customerId, sellerId, offerId: offer.id,
+        vehicleId: offer.vehicleId, saleDate,
+        status: 'awaiting_customer', createdAt: new Date().toISOString(),
+      }
+      db.saleClaims.push(claim)
+      db.notifications.push({
+        id: id('n'), userId: enquiry.customerId, title: 'Confirm your purchase',
+        body: `${find(db.sellers, sellerId, 'dealership').name} says you bought this car. Confirm or report an issue in your profile.`,
+        link: '/account?tab=purchases', createdAt: new Date().toISOString(), read: false,
+      })
     },
     async submit(change) {
       const user = requireRole('brand', 'dealership', 'agency')
@@ -591,6 +706,29 @@ export function createMockApi(storage: Storage | undefined = globalThis.localSto
       adminAction(`${approve ? 'Approved' : 'Rejected'} "${s.title}" from ${s.businessName}`)
     },
     async adminEnquiries() { requireRole('admin'); return db.enquiries.map(expandEnquiry).sort(newest) },
+    async adminSaleClaims() {
+      requireRole('admin')
+      return db.saleClaims.filter((claim) => claim.status === 'disputed').map(expandSaleClaim).sort(newest)
+    },
+    async adminResolveSaleClaim(claimId, verified) {
+      requireRole('admin')
+      const claim = find(db.saleClaims, claimId, 'sale confirmation')
+      if (claim.status !== 'disputed') throw new ApiError('invalid', 'Only disputed sale confirmations can be resolved here.')
+      claim.status = verified ? 'verified' : 'rejected'
+      claim.adminResolvedAt = new Date().toISOString()
+      adminAction(`${verified ? 'Verified' : 'Rejected'} disputed purchase ${claim.id} for ${claim.customerId}`)
+      db.notifications.push({
+        id: id('n'), userId: claim.customerId, title: verified ? 'Purchase verified' : 'Purchase not verified',
+        body: verified ? 'An admin reviewed the sale record. You can now review this car.' : 'An admin could not verify this sale. It will not grant review access.',
+        link: `/vehicles/${claim.vehicleId}`, createdAt: new Date().toISOString(), read: false,
+      })
+      const sellerUser = db.users.find((u) => u.businessId === claim.sellerId && u.role === 'dealership')
+      if (sellerUser) db.notifications.push({
+        id: id('n'), userId: sellerUser.id, title: 'Sale claim reviewed',
+        body: verified ? 'The disputed sale was verified by an admin.' : 'The disputed sale was rejected by an admin.',
+        link: '/dashboard?tab=sales', createdAt: new Date().toISOString(), read: false,
+      })
+    },
     async adminLog() { requireRole('admin'); return [...db.log].sort(newest) },
   }
 

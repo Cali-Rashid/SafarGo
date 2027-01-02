@@ -9,6 +9,7 @@ import { Message } from './components/ui'
 import { AccountPage } from './pages/AccountPage'
 import { AdminPage } from './pages/AdminPage'
 import { BrandPage } from './pages/BrandPage'
+import { CheckoutPage } from './pages/CheckoutPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { Home } from './pages/Home'
 import { NotificationsPage } from './pages/NotificationsPage'
@@ -18,6 +19,7 @@ import { SettingsPage } from './pages/SettingsPage'
 import { VehiclePage } from './pages/VehiclePage'
 import { SessionProvider, useSession } from './state/session'
 import './styles/main.css'
+import './styles/account-auth.css'
 
 /** Shows the right interface for a role. The backend must still enforce access. */
 function Restricted({ roles, children }: { roles?: Role[]; children: ReactNode }) {
@@ -35,6 +37,7 @@ const router = createBrowserRouter([
       { index: true, element: <Home /> },
       { path: 'search', element: <SearchPage /> },
       { path: 'vehicles/:id', element: <VehiclePage /> },
+      { path: 'checkout/:vehicleId/:offerId', element: <Restricted roles={['customer']}><CheckoutPage /></Restricted> },
       { path: 'brands/:id', element: <BrandPage /> },
       { path: 'sellers/:id', element: <SellerPage /> },
       { path: 'account', element: <Restricted roles={['customer']}><AccountPage /></Restricted> },

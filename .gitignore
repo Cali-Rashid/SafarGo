@@ -1,0 +1,23 @@
+# Local backend plan; keep shared requirements in docs/APP.md.
+SafarGo_Backend.md
+
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Local secrets and environment overrides
+.env
+.env.*
+!.env.example
+
+# Logs and local runtime files
+*.log
+.DS_Store
+Thumbs.db
+
+# Local Hallmark preflight and design log
+.hallmark/
+**/.hallmark/
+hallmark-artifacts/
+**/hallmark-artifacts/

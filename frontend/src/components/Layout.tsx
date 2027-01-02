@@ -85,7 +85,7 @@ export function Layout() {
       </header>
       <main id="main" className="sheet" tabIndex={-1}><Outlet /></main>
       <footer className="site-footer">
-        <p>SafarGo introduces you to the seller. Price, payment and handover are agreed directly between you.</p>
+        <p>Buy cars through SafarGo checkout. Use WhatsApp to ask sellers about vehicles and rentals.</p>
         <nav aria-label="Footer">
           <Link to="/search">Vehicles</Link><Link to="/search?type=brands">Brands</Link><Link to="/search?type=dealerships">Dealerships and agencies</Link>
         </nav>

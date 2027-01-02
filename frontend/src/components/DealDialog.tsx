@@ -1,5 +1,6 @@
-import { MessageCircle } from 'lucide-react'
+import { ArrowRight, MessageCircle } from 'lucide-react'
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { api, type Condition, type DealMode, type Offer, type VehicleDetail } from '../api'
 import { formatDate, returnDate, today } from '../lib/dates'
 import { conditionLabel, formatKm, formatPrice, modeLabel, plural, vehicleName } from '../lib/format'
@@ -10,8 +11,7 @@ import { Dialog, Field, Segmented } from './ui'
 const MAX_DAYS = 365
 
 /**
- * Helps the customer pick an offer, then hands over to WhatsApp. SafarGo takes
- * no payment and makes no booking; buyer and seller settle everything there.
+ * Buyers continue into SafarGo checkout. Rental enquiries still open WhatsApp.
  */
 export function DealDialog({ vehicle, initial, onClose }: {
   vehicle: VehicleDetail; initial?: Offer; onClose: () => void
@@ -25,6 +25,7 @@ export function DealDialog({ vehicle, initial, onClose }: {
   const [startDate, setStartDate] = useState(today())
   const [days, setDays] = useState('3')
   const [state, setState] = useState<{ sent?: boolean; error?: string }>({})
+  const navigate = useNavigate()
 
   const offers = mode === 'buy' ? offersFor('buy', condition) : offersFor('rent')
   const offer = offers.find((o) => o.id === offerId) ?? offers[0]
@@ -71,8 +72,15 @@ export function DealDialog({ vehicle, initial, onClose }: {
       {rental && offer && (
         <p className="deal-total"><span>{plural(dayCount, 'day')} at the listed price</span><strong>{formatPrice(offer.price * dayCount)}</strong></p>
       )}
-      {message && <div className="message-preview"><h3>Your message</h3><p>{message}</p></div>}
-      {ready ? (
+      {mode === 'buy' && offer && (
+        <div className="checkout-promise"><span>01</span><p><strong>In-app checkout</strong><small>Review the car, enter the demo payment details and place your order on SafarGo.</small></p></div>
+      )}
+      {mode === 'rent' && message && <div className="message-preview"><h3>Your message</h3><p>{message}</p></div>}
+      {mode === 'buy' && offer ? (
+        <button className="btn btn-primary btn-wide deal-checkout" onClick={() => navigate(`/checkout/${vehicle.id}/${offer.id}`)}>
+          Continue to checkout <ArrowRight />
+        </button>
+      ) : ready ? (
         <a
           className="btn btn-whatsapp btn-wide" href={whatsappLink(offer.seller.whatsapp, message)} target="_blank" rel="noreferrer"
           onClick={() => {
@@ -83,7 +91,7 @@ export function DealDialog({ vehicle, initial, onClose }: {
       ) : <button className="btn btn-whatsapp btn-wide" disabled><MessageCircle /> Chat on WhatsApp</button>}
       {state.sent && <p className="notice notice-ok" role="status">WhatsApp opened in a new tab. This enquiry is saved under My enquiries.</p>}
       {state.error && <p className="notice notice-error" role="alert">WhatsApp opened, but the enquiry was not saved: {state.error}</p>}
-      <p className="fine-print">You agree the price, payment and handover directly with the seller. SafarGo does not take payments.</p>
+      {mode === 'rent' && <p className="fine-print">Rental questions continue with the agency on WhatsApp. SafarGo checkout is for vehicle purchases.</p>}
     </Dialog>
   )
 }
