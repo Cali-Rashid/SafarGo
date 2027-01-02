@@ -1,6 +1,3 @@
-Replace the conflicted workflow with this clean version. It checks out the repository and runs the backend from `backend/`, so the conflict markers and external clone step are removed.
-
-```yaml
 name: Backend API
 
 on:
@@ -71,4 +68,3 @@ jobs:
       - name: Run PostgreSQL-backed API smoke flow
         working-directory: backend
         run: npm run test:smoke
-```
