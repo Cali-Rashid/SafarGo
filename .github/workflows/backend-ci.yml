@@ -1,3 +1,6 @@
+Replace the conflicted workflow with this clean version. It checks out the repository and runs the backend from `backend/`, so the conflict markers and external clone step are removed.
+
+```yaml
 name: Backend API
 
 on:
@@ -11,6 +14,7 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+
     services:
       postgres:
         image: postgres:17-alpine
@@ -25,12 +29,14 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 20
+
     env:
       DATABASE_URL: postgresql://safargo:safargo-ci-password@localhost:5432/safargo?schema=public
       SESSION_SECRET: ci-only-session-secret-change-this-value
       DEMO_PASSWORD: safargo-ci-demo-password
       SEED_DEMO_DATA: "true"
       FRONTEND_ORIGIN: http://localhost:5173
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -65,3 +71,4 @@ jobs:
       - name: Run PostgreSQL-backed API smoke flow
         working-directory: backend
         run: npm run test:smoke
+```
